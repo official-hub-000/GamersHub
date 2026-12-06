@@ -1,23 +1,34 @@
 gradle exit: 0
--rw-r--r-- 1 runner runner 7362620 Dec  6 16:58 app/build/outputs/apk/release/app-release.apk
-sha256: 7fa1acec2a3f1a466316e25ef00854eae60a36a4f60945b4ad8c429aeb74ecb1  app/build/outputs/apk/release/app-release.apk
+apk files:
+-rw-r--r-- 1 runner runner 7365528 Dec  6 18:00 app/build/outputs/apk/release/app-release.apk
+sha256: 9ac2e765f6ebdb41efe8746187e467f809e7bb3bde040db8e44009627ef3e57e  app/build/outputs/apk/release/app-release.apk
 
-> Task :app:mergeReleaseStartupProfile
+--- errors ---
+
+--- tail ---
+> Task :app:processReleaseMainManifest
+/home/runner/work/GamersHub/GamersHub/app/src/main/AndroidManifest.xml:18:9-41 Warning:
+	android:extractNativeLibs should not be specified in this source AndroidManifest.xml file. See https://d.android.com/guide/topics/manifest/application-element#extractNativeLibs for more information.
+The AGP Upgrade Assistant can remove the attribute from the AndroidManifest.xml file and update the build file accordingly. See https://d.android.com/studio/build/agp-upgrade-assistant for more information.
+
+> Task :app:packageReleaseResources
+> Task :app:parseReleaseLocalResources
+> Task :app:processReleaseManifest
+> Task :app:processReleaseManifestForPackage
+> Task :app:javaPreCompileRelease
+> Task :app:extractProguardFiles
+> Task :app:mergeReleaseJniLibFolders
 > Task :app:processReleaseResources
+> Task :app:mergeReleaseNativeLibs NO-SOURCE
+> Task :app:stripReleaseDebugSymbols NO-SOURCE
+> Task :app:extractReleaseNativeSymbolTables NO-SOURCE
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:desugarReleaseFileDependencies
+> Task :app:mergeReleaseStartupProfile
+> Task :app:compileReleaseKotlin
 > Task :app:mergeExtDexRelease
-> Task :app:mergeReleaseArtProfile
-> Task :app:mergeReleaseShaders
-> Task :app:compileReleaseShaders NO-SOURCE
-> Task :app:generateReleaseAssets UP-TO-DATE
-> Task :app:mergeReleaseAssets
-> Task :app:compressReleaseAssets
-> Task :app:extractReleaseVersionControlInfo
-> Task :app:optimizeReleaseResources
-> Task :app:collectReleaseDependencies
-> Task :app:sdkReleaseDependencyData
-> Task :app:validateSigningRelease
-> Task :app:writeReleaseAppMetadata
-> Task :app:writeReleaseSigningConfigVersions
+
 > Task :app:compileReleaseKotlin
 w: file:///home/runner/work/GamersHub/GamersHub/app/src/main/java/com/gsfg/core/UpscaleService.kt:905:17 Condition is always 'false'.
 
@@ -25,10 +36,23 @@ w: file:///home/runner/work/GamersHub/GamersHub/app/src/main/java/com/gsfg/core/
 > Task :app:generateReleaseLintVitalReportModel
 > Task :app:dexBuilderRelease
 > Task :app:mergeDexRelease
+> Task :app:mergeReleaseArtProfile
 > Task :app:mergeReleaseGlobalSynthetics
 > Task :app:compileReleaseArtProfile
+> Task :app:mergeReleaseShaders
+> Task :app:compileReleaseShaders NO-SOURCE
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :app:mergeReleaseAssets
+> Task :app:compressReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
 > Task :app:processReleaseJavaRes
 > Task :app:mergeReleaseJavaResource
+> Task :app:optimizeReleaseResources
+> Task :app:collectReleaseDependencies
+> Task :app:sdkReleaseDependencyData
+> Task :app:validateSigningRelease
+> Task :app:writeReleaseAppMetadata
+> Task :app:writeReleaseSigningConfigVersions
 
 > Task :app:packageRelease
 PackagingOptions.jniLibs.useLegacyPackaging should be set to true because android:extractNativeLibs is set to "true" in AndroidManifest.xml.
@@ -38,7 +62,7 @@ PackagingOptions.jniLibs.useLegacyPackaging should be set to true because androi
 > Task :app:lintVitalReportRelease
 > Task :app:lintVitalRelease
 > Task :app:assembleRelease
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1796576151768.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1796579896524.json
 
-BUILD SUCCESSFUL in 3m 13s
+BUILD SUCCESSFUL in 2m 14s
 45 actionable tasks: 45 executed
