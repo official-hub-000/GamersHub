@@ -5,8 +5,8 @@
 # Device this was written for: Mali-G610 MC4, MediaTek Dimensity 7300, 1220x2712, 120Hz panel.
 # Change GAME and the numbers if you are on something else.
 
-GAME="com.example.yourgam e"   # <-- put your game's package name here
-GAME="com.tencent.ig"          # PUBG Mobile example; replace it
+# Replace this with your game
+GAME="com.tencent.ig"   # <-- your game package
 
 echo "=== before ==="
 cmd game list-modes "$GAME" 2>/dev/null
