@@ -1,37 +1,13 @@
 gradle exit: 0
-apk files:
--rw-r--r-- 1 runner runner 7365528 Dec  6 18:00 app/build/outputs/apk/release/app-release.apk
-sha256: 9ac2e765f6ebdb41efe8746187e467f809e7bb3bde040db8e44009627ef3e57e  app/build/outputs/apk/release/app-release.apk
+-rw-r--r-- 1 runner runner 6984943 Dec  6 18:05 app/build/outputs/apk/release/app-release.apk
+sha256: 3d80a3b7935b2e2f47899ba6304207562df531bbe934306fcccfd2bd6948cf7a  app/build/outputs/apk/release/app-release.apk
 
---- errors ---
-
---- tail ---
-> Task :app:processReleaseMainManifest
-/home/runner/work/GamersHub/GamersHub/app/src/main/AndroidManifest.xml:18:9-41 Warning:
-	android:extractNativeLibs should not be specified in this source AndroidManifest.xml file. See https://d.android.com/guide/topics/manifest/application-element#extractNativeLibs for more information.
-The AGP Upgrade Assistant can remove the attribute from the AndroidManifest.xml file and update the build file accordingly. See https://d.android.com/studio/build/agp-upgrade-assistant for more information.
-
-> Task :app:packageReleaseResources
-> Task :app:parseReleaseLocalResources
-> Task :app:processReleaseManifest
-> Task :app:processReleaseManifestForPackage
-> Task :app:javaPreCompileRelease
-> Task :app:extractProguardFiles
-> Task :app:mergeReleaseJniLibFolders
-> Task :app:processReleaseResources
-> Task :app:mergeReleaseNativeLibs NO-SOURCE
-> Task :app:stripReleaseDebugSymbols NO-SOURCE
-> Task :app:extractReleaseNativeSymbolTables NO-SOURCE
 > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
 > Task :app:checkReleaseDuplicateClasses
 > Task :app:desugarReleaseFileDependencies
 > Task :app:mergeReleaseStartupProfile
 > Task :app:compileReleaseKotlin
 > Task :app:mergeExtDexRelease
-
-> Task :app:compileReleaseKotlin
-w: file:///home/runner/work/GamersHub/GamersHub/app/src/main/java/com/gsfg/core/UpscaleService.kt:905:17 Condition is always 'false'.
-
 > Task :app:compileReleaseJavaWithJavac NO-SOURCE
 > Task :app:generateReleaseLintVitalReportModel
 > Task :app:dexBuilderRelease
@@ -62,7 +38,7 @@ PackagingOptions.jniLibs.useLegacyPackaging should be set to true because androi
 > Task :app:lintVitalReportRelease
 > Task :app:lintVitalRelease
 > Task :app:assembleRelease
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1796579896524.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1796580206346.json
 
-BUILD SUCCESSFUL in 2m 14s
+BUILD SUCCESSFUL in 2m 49s
 45 actionable tasks: 45 executed
