@@ -71,15 +71,9 @@ jobs:
           git config user.email ci@localhost
           git add build-report.txt
           git commit -q -m "build report [skip ci]" || exit 0
+          # Another push may have landed while gradle ran; rebase so the report does not vanish.
+          git pull --rebase -q origin "$GITHUB_REF_NAME" || true
           git push || true
-
-      - name: Upload APK artifact
-        if: ${{ steps.build.outputs.exit == '0' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-release
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
 
       - name: Publish APK to a release
         if: ${{ steps.build.outputs.exit == '0' }}
@@ -92,6 +86,18 @@ jobs:
           gh release create "$tag" "$apk#app-release.apk" \
             --title "GH Frame Gen build" \
             --notes "Automatic build. sha256: $(sha256sum "$apk" | cut -d' ' -f1)"
+
+      - name: Upload APK artifact
+        id: artifact
+        # Convenience copy only. The release asset below is the deliverable, so a failure here
+        # must not hide the download link or mark an otherwise good build as broken.
+        continue-on-error: true
+        if: ${{ steps.build.outputs.exit == '0' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
 
       - name: Fail if no APK
         if: always()
