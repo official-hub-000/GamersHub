@@ -1,109 +1,116 @@
 package com.gamehub.fg
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
- * Starts a game with the frame-generation shim as its Vulkan driver.
+ * Hands the driver chain to a host that can carry it into a game.
  *
- * ## What actually happens
+ * ## Why this is the only route
  *
- * `VK_ICD_FILENAMES` is read by the Vulkan loader when a process creates its instance. By the time a
- * game's `Application.onCreate` runs, the loader has already used it. There is no Android API to set
- * another process's environment — `Runtime.exec` with `setenv` affects only that shell, and
- * `startActivity` gives the target zygote's environment, not ours.
+ * `VK_ICD_FILENAMES` is read by the Vulkan loader when a process creates its instance, which happens
+ * before its `Application.onCreate`. There is no Android API to set another process's environment:
+ * `Runtime.exec` affects only that shell, and `startActivity` gives the target the zygote's
+ * environment, not ours. So the app can set the chain for a process it starts, and cannot set it for
+ * a game started from the home screen.
  *
- * So the honest statement of what this app can do:
+ * ## What each host actually gets
  *
- *  * It **installs** the shim and writes a correct, absolute-path ICD manifest. That part is done.
- *  * It **validates** the device can load it (ELF class/machine, dependencies present).
- *  * It **reports** whether the GPU family can run it.
- *  * It **cannot** inject the environment into a game started by the launcher, and it says so
- *    rather than showing a toggle that does nothing.
+ * * **Termux** receives a real `RUN_COMMAND` intent with the exports prefixed, so the environment is
+ *   genuinely in place for anything launched from that shell. This is the one automatic path.
+ * * **Container hosts** (Winlator, GameHub, GameNative, Bannerlator) keep their environment in their
+ *   own settings, which this app cannot write. They get the block on the clipboard and are opened;
+ *   the user pastes it into the container's environment list. Saying "launched with frame generation"
+ *   there would be a lie — nothing was set.
  *
- * The route that does work without root is the one BannerHub uses: the host process owns the game's
- * environment because it *is* the game's parent — a Wine/Box64 container, a terminal, or an app
- * that ships its own runtime. This app can drive such a host if one is installed, by launching that
- * host with the variables exported, and it offers exactly that when it finds one.
+ * The chain is two variables, not one: the shim is an ICD that forwards to another ICD.
  */
 object Launcher {
 
-    /**
-     * Hosts that run other programs and therefore let us pass an environment through.
-     *
-     * These are the container apps that actually exist on Android and read an env block. If one is
-     * present, this app can hand it `VK_ICD_FILENAMES` and the shim will load inside the game the
-     * host runs.
-     */
+    /** Hosts that run other programs and therefore let an environment through. */
     private val HOSTS = listOf(
+        "com.termux" to "Termux",
         "com.winlator" to "Winlator",
         "com.winlator.star" to "Winlator Bionic",
-        "com.termux" to "Termux",
         "com.xiaoji.egggame" to "GameHub",
+        "app.gamenative" to "GameNative",
+        "com.bannerlator" to "Bannerlator",
     )
 
     data class Host(val pkg: String, val label: String)
 
-    fun installedHosts(ctx: Context): List<Host> {
-        val pm = ctx.packageManager
-        return HOSTS.mapNotNull { (pkg, label) ->
-            try {
-                pm.getPackageInfo(pkg, 0)
-                Host(pkg, label)
-            } catch (_: PackageManager.NameNotFoundException) {
-                null
-            }
+    fun installedHosts(ctx: Context): List<Host> = HOSTS.mapNotNull { (pkg, label) ->
+        try {
+            ctx.packageManager.getPackageInfo(pkg, 0)
+            Host(pkg, label)
+        } catch (_: Exception) {
+            null
         }
     }
 
-    /** The environment block a host needs, as `KEY=VALUE` lines. */
-    fun environment(ctx: Context): List<String> = listOf(
-        "VK_ICD_FILENAMES=${Paths.icd(ctx).absolutePath}",
-        "VK_DRIVER_FILES=${Paths.icd(ctx).absolutePath}",
-        "GAMESCOPE_DRIVER_PATH=${Paths.shim(ctx).absolutePath}",
-    )
-
     /**
-     * Launch a host so that frames the *host* renders pick up the shim.
+     * The environment block, as `KEY=VALUE` lines.
      *
-     * A terminal gets a real command to run, because that is the one host where the environment can
-     * genuinely be set from outside. A Wine container reads its own env file, so it gets the block
-     * written where it looks, and the user is told to add it to the container's settings — inventing
-     * a path Winlator does not read would be the same dead toggle this project keeps removing.
+     * `VK_ICD_FILENAMES` names the shim's manifest. `GAMESCOPE_DRIVER_PATH` names the *real* driver
+     * the shim forwards to — pointing it at the shim would make the shim dlopen itself.
+     * `GAMESCOPE_CONTROL_PATH` is where the shim opens the 10-byte block; without it the controls on
+     * this screen would write to a file nothing reads.
      */
-    fun launch(ctx: Context, host: Host): Result {
+    fun environment(ctx: Context, realDriver: File?): List<String> {
+        val out = mutableListOf(
+            "VK_ICD_FILENAMES=${Paths.icd(ctx).absolutePath}",
+            "VK_DRIVER_FILES=${Paths.icd(ctx).absolutePath}",
+            "GAMESCOPE_CONTROL_PATH=${Paths.control(ctx).absolutePath}",
+        )
+        // The shim's own diagnostics; without this a failed backend init is silent.
+        out += "GAMESCOPE_DUMP_FAILURES=1"
+        if (realDriver != null) {
+            out += "GAMESCOPE_DRIVER_PATH=${realDriver.absolutePath}"
+        }
+        return out
+    }
+
+    data class Result(val ok: Boolean, val message: String)
+
+    fun launch(ctx: Context, host: Host, realDriver: File?): Result {
+        val env = environment(ctx, realDriver)
         log(ctx, "launch ${host.label} (${host.pkg})")
-        environment(ctx).forEach { log(ctx, "  env $it") }
+        env.forEach { log(ctx, "  env $it") }
+        if (realDriver == null) {
+            log(ctx, "  WARNING: no real driver found; GAMESCOPE_DRIVER_PATH is unset")
+        }
         return try {
             when (host.pkg) {
                 "com.termux" -> {
-                    // Termux:ACTION_RUN exposes a real shell command with our env prefixed.
-                    val cmd = environment(ctx).joinToString(" ") { "export " + it.split("=")[0] + "=" +
-                        shellQuote(it.substringAfter("=")) } +
-                        "; echo \"VK_ICD_FILENAMES set - now start your game from here\""
+                    val cmd = env.joinToString("; ") { kv ->
+                        "export " + kv.substringBefore("=") + "=" + shellQuote(kv.substringAfter("="))
+                    } + "; echo \\"frame-gen environment set — start your game from this shell\\""
                     val i = Intent().apply {
                         setClassName("com.termux", "com.termux.app.RunCommandService")
                         action = "com.termux.RUN_COMMAND"
-                        putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
+                        putExtra("com.termux.RUN_COMMAND_PATH",
+                            "/data/data/com.termux/files/usr/bin/bash")
                         putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("-c", cmd))
                         putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
                     }
                     ctx.startService(i)
-                    Result(true, "Sent the export commands to Termux. Run your game from that shell.")
+                    Result(true, "Sent the exports to Termux. Start your game from that shell.")
                 }
                 else -> {
-                    // Container apps: open them; the env block is shown in the app for copying into
-                    // the container's environment settings, which is where they read it from.
+                    val block = env.joinToString("\n")
+                    copy(ctx, block)
                     val i = ctx.packageManager.getLaunchIntentForPackage(host.pkg)
                         ?: return Result(false, "${host.label} has no launch intent")
                     ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    Result(true, "Opened ${host.label}. Paste the environment block into the " +
-                        "container's environment settings, then start the game there.")
+                    Result(true, "Copied the 2-variable chain to the clipboard and opened " +
+                        "${host.label}. Paste it into that app's container environment, " +
+                        "then start the game there. Nothing is set until you do.")
                 }
             }
         } catch (e: Exception) {
@@ -112,7 +119,13 @@ object Launcher {
         }
     }
 
-    data class Result(val ok: Boolean, val message: String)
+    private fun copy(ctx: Context, text: String) {
+        try {
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("frame-gen environment", text))
+        } catch (_: Exception) {
+        }
+    }
 
     private fun shellQuote(s: String) = "'" + s.replace("'", "'\\''") + "'"
 
@@ -124,5 +137,12 @@ object Launcher {
             f.appendText("$stamp  $line\n")
         } catch (_: Exception) {
         }
+    }
+
+    fun readLog(ctx: Context): String = try {
+        val f = Paths.launchLog(ctx)
+        if (f.exists()) f.readText().takeLast(4000) else ""
+    } catch (_: Exception) {
+        ""
     }
 }

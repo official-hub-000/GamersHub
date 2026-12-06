@@ -5,34 +5,43 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Installs the AI frame-generation shim and the ICD manifest that points at it.
+ * Installs the frame-generation shim, the ICD manifest that names it, and the control file the shim
+ * polls.
  *
  * ## Why an ICD and not a layer
  *
  * A Vulkan **layer** is only injected into an app that is debuggable, running on a rooted build, or
- * opted in — so it cannot reach a normal Play Store game. An **ICD** is different: it is what the
- * loader treats as *the driver*, selected by environment. If we start the process, we choose the
- * environment, and the loader loads whatever ICD we name. That is exactly how GameHub's own frame
- * generation works, and it needs no root.
+ * opted in — so it cannot reach a normal game. An **ICD** is what the loader treats as *the driver*,
+ * selected by environment. If we start the process, we choose the environment.
  *
- * The catch, stated plainly: **this only applies to games this app launches.** A game started from
- * the home screen inherits the launcher's environment, not ours, and cannot be reached without root.
+ * ## The chain, exactly
+ *
+ * ```
+ *   target process
+ *     VK_ICD_FILENAMES  ->  GameScopeVK_icd.json  ->  library_path = libGameScopeVK.so
+ *                              shim init: dlopen(getenv("GAMESCOPE_DRIVER_PATH"))
+ *                                                        -> real driver (Turnip)
+ *                              shim every frame: open(getenv("GAMESCOPE_CONTROL_PATH"))
+ *                                                        -> 10-byte control block
+ * ```
+ *
+ * Two mistakes are easy here and both make the app do nothing at all:
+ *
+ *  * pointing `GAMESCOPE_DRIVER_PATH` at the shim. It must be the driver the shim *forwards to*.
+ *  * assuming the control block is found by default. It is opened through
+ *    `GAMESCOPE_CONTROL_PATH`, so the path has to be in the environment, not merely written to disk.
+ *
+ * Both are set in [Paths] and [Launcher], and both paths are printed on screen so a failure can be
+ * diagnosed without guessing.
  */
 object ShimInstaller {
-
-    /**
-     * Libraries the shim needs at load time. The ICD JSON names a `library_path`; the loader dlopen()s
-     * it, and a missing NEEDED entry fails the load with no message the user can act on.
-     */
-    private val REQUIRED_SYSTEM_LIBS = listOf(
-        "libvulkan.so", "libEGL.so", "libGLESv2.so", "libandroid.so", "liblog.so", "libdl.so",
-    )
 
     data class Result(
         val ok: Boolean,
         val message: String,
         val shimPath: String = "",
         val icdPath: String = "",
+        val controlPath: String = "",
     )
 
     fun install(ctx: Context): Result {
@@ -46,7 +55,7 @@ object ShimInstaller {
             shim.setReadable(true, false)
             shim.setExecutable(true, false)
 
-            // 2. Sanity-check it is an ELF and the right machine before handing it to a loader.
+            // 2. Sanity-check it is an ELF for this ABI before handing it to a loader.
             val header = ByteArray(20)
             shim.inputStream().use { it.read(header) }
             if (header[0] != 0x7F.toByte() || header[1] != 'E'.code.toByte() ||
@@ -61,8 +70,8 @@ object ShimInstaller {
                     "the bundled shim is not arm64 (class=${if (is64) 64 else 32}, machine=$machine)")
             }
 
-            // 3. Write the ICD manifest. `library_path` must be absolute: the loader resolves it from
-            //    the target process's root, where our files dir is visible by absolute path.
+            // 3. Write the ICD manifest. `library_path` must be absolute: the loader resolves it
+            //    from the target process's root, where our files dir is visible by absolute path.
             val manifest = JSONObject().apply {
                 put("file_format_version", "1.0.0")
                 put("ICD", JSONObject().apply {
@@ -72,7 +81,14 @@ object ShimInstaller {
             }
             icd.writeText(manifest.toString(2))
 
-            Result(true, "installed", shim.absolutePath, icd.absolutePath)
+            // 4. The shim opens its control block through GAMESCOPE_CONTROL_PATH at startup. An
+            //    existing file of the right size is what it expects, so create it now with GameHub's
+            //    own defaults rather than waiting for the first slider move.
+            ControlBlock.write(Paths.control(ctx), enabled = true, flowScale = 1.0f,
+                model = 0, multiplier = 2)
+
+            Result(true, "installed", shim.absolutePath, icd.absolutePath,
+                Paths.control(ctx).absolutePath)
         } catch (e: Exception) {
             Result(false, "install failed: ${e.message ?: e.javaClass.simpleName}")
         }
@@ -83,19 +99,5 @@ object ShimInstaller {
         val s = Paths.shim(ctx)
         val i = Paths.icd(ctx)
         return s.exists() && s.length() > 0 && i.exists() && i.length() > 0
-    }
-
-    /**
-     * Check the shim's ELF dependencies against the libraries this device actually has.
-     *
-     * Returns the names that are missing. An empty list means the device can probably load it;
-     * it does not prove the GPU can *run* it — see [GpuSupport].
-     */
-    fun missingDependencies(): List<String> {
-        val present = REQUIRED_SYSTEM_LIBS.filter { name ->
-            listOf("/system/lib64/$name", "/vendor/lib64/$name", "/system/lib/$name")
-                .any { File(it).exists() }
-        }
-        return REQUIRED_SYSTEM_LIBS - present.toSet()
     }
 }

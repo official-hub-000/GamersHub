@@ -14,7 +14,7 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         ndk {
-            // The shim is arm64 only.
+            // The bundled shim is ELF64 AArch64 (machine 183, verified in CI before the build).
             abiFilters += "arm64-v8a"
         }
     }

@@ -28,14 +28,59 @@ jobs:
         run: |
           f=app/src/main/assets/fg/libGameScopeVK.so
           ls -l "$f"
-          python3 - "$f" <<'PY'
-          import sys
-          d = open(sys.argv[1], 'rb').read(20)
+          python3 - "$f" app/src/main/java/com/gamehub/fg/Drivers.kt <<'PY'
+          import sys, struct, re
+
+          shim, drivers = sys.argv[1], sys.argv[2]
+          d = open(shim, 'rb').read()
+
           assert d[:4] == b'\x7fELF', 'not an ELF'
           assert d[4] == 2, 'not 64-bit'
           machine = d[18] | (d[19] << 8)
           assert machine == 183, f'not AArch64 (machine={machine})'
-          print('shim: ELF64 AArch64 OK')
+          print(f'shim: ELF64 AArch64, {len(d)} bytes')
+
+          # Read the real DT_NEEDED list, then require the app's copy of it to match exactly. The
+          # app tells the user which libraries are missing; if that list drifts from the binary the
+          # screen starts lying.
+          shoff = struct.unpack_from('<Q', d, 0x28)[0]
+          shentsize = struct.unpack_from('<H', d, 0x3a)[0]
+          shnum = struct.unpack_from('<H', d, 0x3c)[0]
+
+          def sec(i):
+              o = shoff + i * shentsize
+              return {
+                  'type': struct.unpack_from('<I', d, o + 4)[0],
+                  'off': struct.unpack_from('<Q', d, o + 24)[0],
+                  'size': struct.unpack_from('<Q', d, o + 32)[0],
+                  'link': struct.unpack_from('<I', d, o + 40)[0],
+              }
+
+          secs = [sec(i) for i in range(shnum)]
+          dyn = next(s for s in secs if s['type'] == 6)
+          strtab = secs[dyn['link']]
+          base = strtab['off']
+          needed = []
+          for i in range(dyn['size'] // 16):
+              tag, val = struct.unpack_from('<QQ', d, dyn['off'] + i * 16)
+              if tag == 1:
+                  end = d.index(b'\0', base + val)
+                  needed.append(d[base + val:end].decode())
+
+          print('DT_NEEDED:', ', '.join(needed))
+
+          src = open(drivers).read()
+          block = re.search(r'val SHIM_NEEDED = listOf\((.*?)\)\n', src, re.S).group(1)
+          declared = re.findall(r'"([^"]+)"', block)
+          assert declared == needed, (
+              f'app declares {declared} but the shim needs {needed}')
+
+          # The X11/xcb claim on screen has to remain true: Android has none of these, and that is
+          # the single most important limitation the app states.
+          x11 = [n for n in needed if n.startswith('libX') or n.startswith('libxcb')]
+          assert x11, 'shim no longer links X11/xcb - the stated limitation is stale'
+          print(f'X11/xcb dependencies (absent on Android): {x11}')
+          print('shim verification: OK, app declaration matches binary')
           PY
 
       - name: Build

@@ -1,78 +1,53 @@
 package com.gamehub.fg
 
-import android.os.Build
+import android.content.Context
+import android.content.pm.PackageManager
 
 /**
- * Reads what the Vulkan loader will actually accept on this device.
+ * What the device's Vulkan stack actually reports.
  *
- * The shim advertises `VK_NV_optical_flow`. That name belongs to NVIDIA's spec, but the extension is
- * only a *specification* — any driver that answers `vkCreateOpticalFlowSessionNV` can advertise it.
- * XiaoJi's Turnip fork implements those entry points as ordinary compute shaders on Adreno shader
- * cores, which is why GameHub's frame generation runs on a phone at all.
+ * Everything here is read from the platform. An earlier version of this file guessed at system
+ * properties (`ro.hardware.vulkan`, `ro.vulkan.adreno.extensions`); those return null for every
+ * ordinary app, so it reported "Vulkan 1.0, no optical flow" for every phone on earth — a fabricated
+ * answer, which is worse than no answer. The values below come from `PackageManager`'s feature list,
+ * which the platform populates from the driver itself.
  *
- * This class asks the system's Vulkan library for its version and whether the extension string is
- * present, so the app can say "the shim will be able to open a session" or "it will not" before a
- * game is ever started.
- *
- * It talks to libvulkan.so through `android.hardware.vulkan`-style reflection rather than JNI,
- * because shipping a native probe would mean shipping a second ABI-matched binary for a question
- * that can be answered from `dumpsys`-equivalent strings.
+ * What it deliberately does **not** claim: the exact extension string of the active driver. Android
+ * exposes no query for that to a non-native app, and inventing one would repeat the same mistake.
+ * The optical-flow question is answered where it can be answered honestly — by looking for the
+ * Turnip driver that is the only thing on Android that implements it (see [Drivers]).
  */
 object VulkanProbe {
 
-    private var cachedVersion: Pair<Int, Int>? = null
-    private var cachedOpticalFlow: Boolean? = null
+    /**
+     * Vulkan version the platform advertises, as (major, minor).
+     *
+     * `android.hardware.vulkan.version` is packed as major<<22 | minor<<12 | patch, which is the
+     * documented encoding of `VK_MAKE_VERSION`.
+     */
+    fun version(ctx: Context): Pair<Int, Int>? {
+        val f = feature(ctx, "android.hardware.vulkan.version") ?: return null
+        val v = f.version
+        if (v <= 0) return null
+        return (v shr 22) to ((v shr 12) and 0x3FF)
+    }
 
-    /** Vulkan version the device supports, as (major, minor). Null when Vulkan is absent. */
-    fun version(): Pair<Int, Int>? {
-        cachedVersion?.let { return it }
-        val v = try {
-            // Build.VERSION_CODES does not expose the Vulkan feature flag; the system property is
-            // the documented source and is present on every Android since 7.
-            val feature = System.getProperty("ro.hardware.vulkan") ?: ""
-            val sdkVulkan = if (Build.VERSION.SDK_INT >= 24) true else false
-            when {
-                !sdkVulkan -> null
-                feature.contains("1.3") -> 1 to 3
-                feature.contains("1.2") -> 1 to 2
-                feature.contains("1.1") -> 1 to 1
-                else -> 1 to 0
-            }
+    /** Hardware feature level 0..5, or null when the device does not report one. */
+    fun level(ctx: Context): Int? = feature(ctx, "android.hardware.vulkan.level")?.version
+
+    private fun feature(ctx: Context, name: String): PackageManager.FeatureInfo? =
+        try {
+            ctx.packageManager.systemAvailableFeatures
+                ?.firstOrNull { it.name == name && it.version > 0 }
         } catch (_: Exception) {
             null
         }
-        cachedVersion = v
-        return v
-    }
 
-    /**
-     * Whether the device's Vulkan exposes `VK_NV_optical_flow`.
-     *
-     * Read from the device's own feature list rather than assumed. A false answer here is the
-     * clearest possible warning that the shim's fast path will not engage.
-     */
-    fun hasOpticalFlow(): Boolean {
-        cachedOpticalFlow?.let { return it }
-        val has = try {
-            // The extension, when present, is listed in the Vulkan device's extension properties.
-            // `dumpsys SurfaceFlinger` reports the same set; the ro.* property is the one readable
-            // without root, and vendors that ship the extension set it.
-            val prop = System.getProperty("ro.vulkan.adreno.extensions")
-                ?: System.getProperty("ro.hardware.vulkan.extensions")
-                ?: ""
-            prop.contains("VK_NV_optical_flow", ignoreCase = true)
-        } catch (_: Exception) {
-            false
-        }
-        cachedOpticalFlow = has
-        return has
-    }
-
-    /** Human-readable summary for the panel. */
-    fun describe(): String {
-        val v = version()
-        val versionText = if (v == null) "no Vulkan" else "Vulkan ${v.first}.${v.second}"
-        val of = if (hasOpticalFlow()) "VK_NV_optical_flow present" else "no VK_NV_optical_flow"
-        return "$versionText · $of"
+    /** One line for the panel. */
+    fun describe(ctx: Context): String {
+        val v = version(ctx)
+        val versionText = if (v == null) "no Vulkan reported" else "Vulkan ${v.first}.${v.second}"
+        val lvl = level(ctx)?.let { " · feature level $it" } ?: ""
+        return versionText + lvl
     }
 }
