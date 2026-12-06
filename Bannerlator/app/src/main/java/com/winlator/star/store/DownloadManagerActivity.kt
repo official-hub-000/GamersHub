@@ -1,0 +1,884 @@
+package com.winlator.star.store
+
+import com.winlator.star.R
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import com.winlator.star.ui.theme.LabButton as Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import com.winlator.star.ui.theme.LabOutlinedButton as OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import com.winlator.star.ui.theme.LabTextButton as TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.winlator.star.store.compose.openShortcutsScreen
+import com.winlator.star.store.download.DownloadEntry
+import com.winlator.star.store.download.DownloadRegistry
+import com.winlator.star.store.download.DownloadState
+import com.winlator.star.store.download.Store
+import com.winlator.star.store.download.StoreStyle
+import com.winlator.star.store.download.formatDownloadSize
+import com.winlator.star.store.download.formatDownloadSpeed
+import com.winlator.star.store.download.formatEta
+import com.winlator.star.core.AppOrientation
+import com.winlator.star.sound.popupKeySounds
+import com.winlator.star.ui.deck.LocalXmbGroup
+import com.winlator.star.ui.deck.ScreenScale
+import com.winlator.star.ui.deck.XmbHighlightHost
+import com.winlator.star.ui.deck.XmbScreenWindow
+import com.winlator.star.ui.deck.deckFocusRing
+import com.winlator.star.ui.deck.isXmbHome
+import com.winlator.star.ui.deck.rememberScreenScale
+import com.winlator.star.ui.deck.xmbFrame
+import com.winlator.star.ui.deck.XmbGlassTheme
+import com.winlator.star.ui.deck.xmbGlassBackground
+import com.winlator.star.ui.deck.xmbInner
+import com.winlator.star.ui.theme.LocalAccentDim
+import com.winlator.star.ui.theme.WinlatorTheme
+import com.winlator.star.ui.deck.deckShape
+
+/**
+ * Phase 3 — the cross-store Download Manager screen. A thin Compose consumer of the
+ * store-agnostic [DownloadRegistry]: it collects [DownloadRegistry.entries] and renders
+ * each row with the same card idiom as the Steam library list. All store wiring lives in
+ * the producers (Phase 2); this Activity only reads the registry and calls back the
+ * per-entry `pause`/`cancel` handles the producer attached.
+ *
+ * Launch / uninstall reuse the exact Steam flow the detail/library screens use
+ * (AmazonLaunchHelper exe-scan → container picker → StarLaunchBridge shortcut write,
+ * Goldberg-aware via [GoldbergPatcher.resolveLaunchExe]); Steam-specific DB ops are gated
+ * on `entry.store == STEAM`. Lives in the `store` package (not `store.download`) so it can
+ * reach those package-private Java launch helpers, exactly like the other Steam Activities.
+ * Epic/GOG/Amazon land in a later phase.
+ */
+class DownloadManagerActivity : ComponentActivity() {
+
+    // The cards' actions and the dialogs they raise are shared with the XMB Home's Downloads page (DownloadActions.kt).
+    private val actions by lazy { DownloadActions(this) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Idempotent: seeds the durable library so the screen has rows even if opened
+        // before any producer touched the registry this session, and the non-Steam libraries too, so opening
+        // the Manager directly (without visiting the Amazon store first) still self-heals orphaned installs
+        // and surfaces update-available.
+        DownloadActions.prepare(this)
+        // Rows of games uninstalled without clearing this list (older builds) say "Installed": drop them.
+        Thread({ try { StoreLibraryReconcile.dropStale(this) } catch (t: Throwable) { android.util.Log.w("DownloadManager", "library reconcile failed", t) } }, "library-reconcile").start()
+        // Deck XMB home: this screen follows the Deck's orientation lock like the store screens do.
+        val xmbHome = isXmbHome(this)
+        if (xmbHome) AppOrientation.apply(this)
+
+        setContent {
+            WinlatorTheme {
+                // XMB home: the page sits on the charcoal glass and its cards are glass over it (a no-op in the other styles).
+                XmbGlassTheme(xmbHome) {
+                    DownloadManagerScreen(
+                        xmbHome = xmbHome,
+                        onBack = { finish() },
+                        onClear = { clearTerminalAndLibrary() },
+                        onEntryClick = { actions.openDetail(it) },
+                        onLaunch = { actions.launch(it) },
+                        onUninstall = { actions.uninstall(it) },
+                        onCancel = { actions.cancel(it) },
+                        onPauseResume = { actions.pauseResume(it) },
+                        onDismiss = { actions.dismiss(it) },
+                        // Queue reorder (Steam-only; a no-op for any id that isn't a live queued Steam appId).
+                        onMoveUp = { actions.moveUp(it) },
+                        onMoveToTop = { actions.moveToTop(it) },
+                    )
+                }
+
+                actions.Dialogs { openShortcutsScreen(this@DownloadManagerActivity) }
+            }
+        }
+    }
+
+    /** Clear ✓: drop terminal FAILED/CANCELLED rows and wipe the installed library,
+     *  leaving active downloads untouched (BannerHub "clear finished" semantics). Games found
+     *  in a Steam library folder come back at once: their records outlive the library list. */
+    private fun clearTerminalAndLibrary() {
+        DownloadRegistry.entries.value.forEach { e ->
+            if (e.state == DownloadState.FAILED || e.state == DownloadState.CANCELLED) {
+                DownloadRegistry.remove(e.key)
+            }
+        }
+        DownloadRegistry.clearLibrary()
+        SteamLibraryFound.seedAsync(this)
+    }
+}
+
+// --- Composable screen ---
+
+/**
+ * Three sections, top to bottom: the ACTIVE download (downloading/paused), the managed QUEUE (waiting
+ * downloads, in FIFO/position order), then the installed Library (+ any failed/cancelled rows). Headers
+ * only appear when a later group follows, so a pure library list stays header-less.
+ */
+private class DmSections(entries: List<DownloadEntry>) {
+    val downloading = entries.filter { it.state == DownloadState.DOWNLOADING || it.state == DownloadState.PAUSED }
+    // Registry's default sort is by name; a FIFO must order by queue position instead.
+    val queued = entries.filter { it.state == DownloadState.QUEUED }.sortedBy { it.queuePosition }
+    val rest = entries.filterNot { it.isActive }
+    val hasHeaders = downloading.isNotEmpty() || queued.isNotEmpty()
+}
+
+/**
+ * Card sizes: the fixed ones of the classic list, or (Deck XMB home) shares of the screen within limits, with the
+ * Deck focus ring. Text follows the same screen factor through the density the XMB layout provides.
+ */
+private class DmLook(
+    val coverW: Dp,
+    val coverH: Dp,
+    val cardPadH: Dp,
+    val cardPadV: Dp,
+    val inner: Dp,
+    val gap: Dp,
+    val buttonH: Dp,
+    val buttonPadH: Dp,
+    val focus: Boolean,
+)
+
+private val CLASSIC_LOOK = DmLook(60.dp, 80.dp, 16.dp, 6.dp, 12.dp, 12.dp, 32.dp, 12.dp, focus = false)
+
+private fun xmbLook(s: ScreenScale): DmLook {
+    val coverH = s.h(0.22f, min = 96.dp, max = 180.dp)
+    return DmLook(
+        coverW = coverH * 0.75f,
+        coverH = coverH,
+        // At least 12 dp / 10 dp round a card: its glass shadow reaches that far and the grid would clip it.
+        cardPadH = maxOf(s.dp(8f), 12.dp),
+        cardPadV = maxOf(s.dp(6f), 10.dp),
+        inner = s.dp(12f),
+        gap = s.dp(12f),
+        // Never under a comfortable touch target, however small the screen.
+        buttonH = maxOf(s.dp(34f), 36.dp),
+        buttonPadH = s.dp(12f),
+        focus = true,
+    )
+}
+
+/** The Deck focus ring with a slight pop, only in the XMB-home look. Put it before the clickable. */
+@Composable
+private fun Modifier.dmFocus(look: DmLook, shape: Shape): Modifier =
+    if (look.focus) deckFocusRing(shape, scaleTo = 1.03f) else this
+
+/**
+ * A card button's size (and, in the XMB-home look, its focus ring). In the XMB look a card is one D-pad stop and its buttons
+ * take focus only after A ([xmbInner]; [first] is the one A lands on); elsewhere [xmbInner] changes nothing.
+ */
+@Composable
+private fun Modifier.dmButton(look: DmLook, first: Boolean = false): Modifier =
+    dmFocus(look, deckShape(8.dp)).xmbInner(first = first).height(look.buttonH)
+
+/** XMB cards only (inside a group item): the controller's way to open the game's page, as a tap on the card does. */
+@Composable
+private fun DetailsButton(entry: DownloadEntry, onOpen: (DownloadEntry) -> Unit, look: DmLook) {
+    // A game found in a Steam library folder has no store row to open (its card taps open nothing either).
+    if (LocalXmbGroup.current == null || entry.found) return
+    OutlinedButton(
+        onClick = { onOpen(entry) },
+        shape = deckShape(8.dp),
+        modifier = Modifier.dmButton(look, first = true),
+        contentPadding = PaddingValues(horizontal = look.buttonPadH, vertical = 2.dp),
+    ) { Text(stringResource(R.string.xmb_store_details), style = MaterialTheme.typography.labelSmall) }
+}
+
+/** XMB home: a card of the Downloads page, one D-pad stop (the highlight glides card to card, also across the two columns). */
+@Composable
+private fun XmbDmCard(look: DmLook, onOpen: () -> Unit, content: @Composable () -> Unit) {
+    XmbPanelCard(Modifier.fillMaxWidth().padding(horizontal = look.cardPadH, vertical = look.cardPadV), onOpen, content)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DownloadManagerScreen(
+    xmbHome: Boolean,
+    onBack: () -> Unit,
+    onClear: () -> Unit,
+    onEntryClick: (DownloadEntry) -> Unit,
+    onLaunch: (DownloadEntry) -> Unit,
+    onUninstall: (DownloadEntry) -> Unit,
+    onCancel: (DownloadEntry) -> Unit,
+    onPauseResume: (DownloadEntry) -> Unit,
+    onDismiss: (DownloadEntry) -> Unit,
+    onMoveUp: (DownloadEntry) -> Unit,
+    onMoveToTop: (DownloadEntry) -> Unit,
+) {
+    val entries by DownloadRegistry.entries.collectAsStateWithLifecycle()
+    val keepSet = rememberClientFilesKept(entries)
+
+    if (xmbHome) {
+        // Deck XMB home: edge to edge under the camera with no system bars, the page in the Deck's even frame, two
+        // cards per row in landscape, every size a share of the screen.
+        XmbScreenWindow(true)
+        val scale = rememberScreenScale()
+        val look = remember(scale) { xmbLook(scale) }
+        val frame = xmbFrame()
+        val density = LocalDensity.current
+        // The highlight host sits outside the density change below: the gliding outline is drawn over the whole page (dialogs bring
+        // their own host). The activity hands its keys to nobody, so the page notes them for the UI sounds itself.
+        XmbHighlightHost(enabled = true, modifier = Modifier.fillMaxSize().popupKeySounds()) {
+            CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * scale.factor)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .xmbGlassBackground()
+                        .padding(start = frame, end = frame, top = scale.dp(6f)),
+                ) {
+                    XmbDownloadsBar(onBack, onClear, look)
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        if (entries.isEmpty()) {
+                            Text(
+                                text = "No downloads or installed games yet.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                            )
+                        } else {
+                            val sections = DmSections(entries)
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(if (scale.widthDp > scale.heightDp) 2 else 1),
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(bottom = look.cardPadV * 2),
+                            ) {
+                                if (sections.downloading.isNotEmpty()) {
+                                    item(key = "hdr_downloading", span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Downloading", look) }
+                                    items(sections.downloading, key = { it.key }) { entry ->
+                                        DownloadCard(entry, onEntryClick, onLaunch, onUninstall, onCancel, onPauseResume, onDismiss, entry.key in keepSet, look)
+                                    }
+                                }
+                                if (sections.queued.isNotEmpty()) {
+                                    item(key = "hdr_queued", span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Queued", look) }
+                                    itemsIndexed(sections.queued, key = { _, e -> e.key }) { idx, entry ->
+                                        QueuedCard(entry, idx + 1, idx > 0, onEntryClick, onCancel, onMoveUp, onMoveToTop, look)
+                                    }
+                                }
+                                if (sections.rest.isNotEmpty()) {
+                                    if (sections.hasHeaders) {
+                                        item(key = "hdr_library", span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Library", look) }
+                                    }
+                                    items(sections.rest, key = { it.key }) { entry ->
+                                        DownloadCard(entry, onEntryClick, onLaunch, onUninstall, onCancel, onPauseResume, onDismiss, entry.key in keepSet, look)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text("Downloads & Library") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                        )
+                    }
+                },
+                actions = {
+                    TextButton(onClick = onClear) { Text("Clear ✓") }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
+                    actionIconContentColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            if (entries.isEmpty()) {
+                Text(
+                    text = "No downloads or installed games yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                )
+            } else {
+                val sections = DmSections(entries)
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(vertical = 6.dp),
+                ) {
+                    if (sections.downloading.isNotEmpty()) {
+                        item(key = "hdr_downloading") { SectionHeader("Downloading") }
+                        items(sections.downloading, key = { it.key }) { entry ->
+                            DownloadCard(entry, onEntryClick, onLaunch, onUninstall, onCancel, onPauseResume, onDismiss, entry.key in keepSet)
+                        }
+                    }
+                    if (sections.queued.isNotEmpty()) {
+                        item(key = "hdr_queued") { SectionHeader("Queued") }
+                        itemsIndexed(sections.queued, key = { _, e -> e.key }) { idx, entry ->
+                            QueuedCard(
+                                entry = entry,
+                                position = idx + 1,
+                                canMoveUp = idx > 0,
+                                onClick = onEntryClick,
+                                onCancel = onCancel,
+                                onMoveUp = onMoveUp,
+                                onMoveToTop = onMoveToTop,
+                            )
+                        }
+                    }
+                    if (sections.rest.isNotEmpty()) {
+                        if (sections.hasHeaders) item(key = "hdr_library") { SectionHeader("Library") }
+                        items(sections.rest, key = { it.key }) { entry ->
+                            DownloadCard(entry, onEntryClick, onLaunch, onUninstall, onCancel, onPauseResume, onDismiss, entry.key in keepSet)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(label: String, look: DmLook = CLASSIC_LOOK) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = look.cardPadH, end = look.cardPadH, top = 8.dp, bottom = 2.dp),
+    )
+}
+
+/** The XMB-home header: back, title and Clear on one slim line over the page background, no app-bar block. */
+@Composable
+private fun XmbDownloadsBar(onBack: () -> Unit, onClear: () -> Unit, look: DmLook) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = look.cardPadH),
+    ) {
+        IconButton(onClick = onBack, modifier = Modifier.dmFocus(look, CircleShape)) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Back",
+                tint = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+        Spacer(Modifier.width(look.gap / 2))
+        Text(
+            text = "Downloads & Library",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onClear, modifier = Modifier.dmFocus(look, deckShape(8.dp))) { Text("Clear ✓") }
+    }
+}
+
+@Composable
+private fun DownloadCard(
+    entry: DownloadEntry,
+    onClick: (DownloadEntry) -> Unit,
+    onLaunch: (DownloadEntry) -> Unit,
+    onUninstall: (DownloadEntry) -> Unit,
+    onCancel: (DownloadEntry) -> Unit,
+    onPauseResume: (DownloadEntry) -> Unit,
+    onDismiss: (DownloadEntry) -> Unit,
+    keepFiles: Boolean,
+    look: DmLook = CLASSIC_LOOK,
+) {
+    // XMB home: a glass panel that is one stop of the D-pad, its buttons reached with A.
+    if (look.focus) {
+        XmbDmCard(look, onOpen = { onClick(entry) }) {
+            DownloadCardBody(entry, onClick, onLaunch, onUninstall, onCancel, onPauseResume, onDismiss, keepFiles, look)
+        }
+        return
+    }
+    // Same floating card as SteamGamesActivity.GameListItem: rounded surfaceVariant panel,
+    // outline border, side margins, tall poster + info column.
+    Card(
+        onClick = { onClick(entry) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = look.cardPadH, vertical = look.cardPadV)
+            .dmFocus(look, deckShape(12.dp)),
+        shape = deckShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        DownloadCardBody(entry, onClick, onLaunch, onUninstall, onCancel, onPauseResume, onDismiss, keepFiles, look)
+    }
+}
+
+/** The content of a [DownloadCard]: cover, name, and the state's text and buttons. */
+@Composable
+private fun DownloadCardBody(
+    entry: DownloadEntry,
+    onClick: (DownloadEntry) -> Unit,
+    onLaunch: (DownloadEntry) -> Unit,
+    onUninstall: (DownloadEntry) -> Unit,
+    onCancel: (DownloadEntry) -> Unit,
+    onPauseResume: (DownloadEntry) -> Unit,
+    onDismiss: (DownloadEntry) -> Unit,
+    keepFiles: Boolean,
+    look: DmLook,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(look.inner),
+    ) {
+        DownloadCoverArt(
+            entry = entry,
+            modifier = Modifier
+                .size(width = look.coverW, height = look.coverH)
+                .clip(deckShape(6.dp)),
+        )
+        Spacer(Modifier.width(look.gap))
+
+        Column(modifier = Modifier.weight(1f)) {
+            StoreBadge(entry.store)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = entry.name.ifEmpty { "${entry.store} ${entry.id}" },
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+
+            when (entry.state) {
+                DownloadState.DOWNLOADING, DownloadState.PAUSED, DownloadState.QUEUED ->
+                    ActiveContent(entry, onClick, onCancel, onPauseResume, look)
+
+                DownloadState.INSTALLED -> {
+                    // Amber "Update available" mirrors the store list's own language
+                    // (AmazonGamesActivity "✓ Installed — Update Available"); up-to-date
+                    // stays installed-green. Store-agnostic: any store that sets
+                    // entry.updateAvailable gets the same marker. A game found in a Steam
+                    // library folder is never updated from here.
+                    if (entry.showsUpdate) {
+                        Text(
+                            text = "● Installed — Update available",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = UPDATE_AMBER,
+                        )
+                    } else {
+                        Text(
+                            text = "● Installed",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = INSTALLED_GREEN,
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DetailsButton(entry, onClick, look)
+                        Button(
+                            onClick = { onLaunch(entry) },
+                            shape = deckShape(8.dp),
+                            modifier = Modifier.dmButton(look),
+                            contentPadding = PaddingValues(horizontal = look.buttonPadH, vertical = 2.dp),
+                        ) { Text("Launch", style = MaterialTheme.typography.labelSmall) }
+                        OutlinedButton(
+                            onClick = { onUninstall(entry) },
+                            shape = deckShape(8.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error,
+                            ),
+                            modifier = Modifier.dmButton(look),
+                            contentPadding = PaddingValues(horizontal = look.buttonPadH, vertical = 2.dp),
+                        ) {
+                            // A game another Steam client installed is only removed from Bannerlator: its files stay.
+                            Text(
+                                if (keepFiles) stringResource(R.string.dm_remove_library_card) else "Uninstall",
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
+                }
+
+                DownloadState.FAILED -> {
+                    Text(
+                        text = entry.error?.let { "Failed: $it" } ?: "Download failed",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DetailsButton(entry, onClick, look)
+                        OutlinedButton(
+                            onClick = { onDismiss(entry) },
+                            shape = deckShape(8.dp),
+                            modifier = Modifier.dmButton(look),
+                            contentPadding = PaddingValues(horizontal = look.buttonPadH, vertical = 2.dp),
+                        ) { Text("Dismiss", style = MaterialTheme.typography.labelSmall) }
+                    }
+                }
+
+                DownloadState.CANCELLED -> {
+                    Text(
+                        text = "Cancelled",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DetailsButton(entry, onClick, look)
+                        OutlinedButton(
+                            onClick = { onDismiss(entry) },
+                            shape = deckShape(8.dp),
+                            modifier = Modifier.dmButton(look),
+                            contentPadding = PaddingValues(horizontal = look.buttonPadH, vertical = 2.dp),
+                        ) { Text("Dismiss", style = MaterialTheme.typography.labelSmall) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** DOWNLOADING/PAUSED/QUEUED body: the two-bar byte model + status text + action buttons. */
+@Composable
+private fun ActiveContent(
+    entry: DownloadEntry,
+    onOpen: (DownloadEntry) -> Unit,
+    onCancel: (DownloadEntry) -> Unit,
+    onPauseResume: (DownloadEntry) -> Unit,
+    look: DmLook,
+) {
+    // Byte-driven fraction only when the store actually feeds byte progress (installDone > 0);
+    // pct-only stores (GOG reports pct with no byte pairs) fall back to entry.pct so the bar
+    // isn't stuck at 0 when a size happens to be known (installTotal > 0 but installDone == 0).
+    val hasBytes = entry.installTotal > 0 && entry.installDone > 0
+    val installFrac = if (hasBytes)
+        (entry.installDone.toFloat() / entry.installTotal) else (entry.pct / 100f)
+    val downloadFrac = if (entry.downloadTotal > 0)
+        (entry.downloadDone.toFloat() / entry.downloadTotal) else installFrac
+    val pct = (installFrac.coerceIn(0f, 1f) * 100).toInt()
+
+    // Overlapping dual bar: the network (download) fill uses the themeable dim-accent underneath
+    // so it reads as a DISTINCT second tone (not just a faded primary — that blended into one bar
+    // when install% and download% tracked closely); the solid primary on-disk install fill sits on
+    // top. Both colors follow the app theme via WinlatorTheme.
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(8.dp)
+            .clip(deckShape(4.dp))
+            .background(MaterialTheme.colorScheme.surface),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(downloadFrac.coerceIn(0f, 1f))
+                .clip(deckShape(4.dp))
+                .background(LocalAccentDim.current),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(installFrac.coerceIn(0f, 1f))
+                .clip(deckShape(4.dp))
+                .background(MaterialTheme.colorScheme.primary),
+        )
+    }
+    Spacer(Modifier.height(4.dp))
+    // Byte pair only for byte-feeding stores; pct-only stores (GOG) show just the percentage
+    // instead of a misleading "(0 KB / 0 KB)".
+    val sizePart = if (hasBytes) "  (${fmtSizeDm(entry.installDone)} / ${fmtSizeDm(entry.installTotal)})" else ""
+    // Speed + ETA only while actively downloading (unknown when paused/queued).
+    val speedEta = buildString {
+        val s = formatDownloadSpeed(entry.speedBps); if (s.isNotEmpty()) append("  ·  $s")
+        val e = formatEta(entry.etaSeconds);          if (e.isNotEmpty()) append("  ·  $e")
+    }
+    Text(
+        text = when (entry.state) {
+            DownloadState.PAUSED -> pausedStatusText(pct, sizePart, entry.error)
+            DownloadState.QUEUED -> "Queued…"
+            else -> "Downloading… $pct%$sizePart$speedEta"
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(6.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        DetailsButton(entry, onOpen, look)
+        OutlinedButton(
+            onClick = { onCancel(entry) },
+            shape = deckShape(8.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.error,
+            ),
+            modifier = Modifier.dmButton(look),
+            contentPadding = PaddingValues(horizontal = look.buttonPadH, vertical = 2.dp),
+        ) { Text("✕ Cancel", style = MaterialTheme.typography.labelSmall) }
+
+        if (entry.supportsPause) {
+            Button(
+                onClick = { onPauseResume(entry) },
+                shape = deckShape(8.dp),
+                colors = if (entry.state == DownloadState.PAUSED) {
+                    ButtonDefaults.buttonColors()
+                } else {
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    )
+                },
+                modifier = Modifier.dmButton(look),
+                contentPadding = PaddingValues(horizontal = look.buttonPadH, vertical = 2.dp),
+            ) {
+                Text(
+                    text = if (entry.state == DownloadState.PAUSED) "Resume" else "Pause",
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A waiting (QUEUED) download's card — same floating-card idiom as [DownloadCard], but its body shows
+ * the queue position and offers Move-up / Start-next (reorder) + Cancel instead of a progress bar. A
+ * queued item holds no worker thread and reports no bytes yet, so there is nothing to render as a bar.
+ */
+@Composable
+private fun QueuedCard(
+    entry: DownloadEntry,
+    position: Int,
+    canMoveUp: Boolean,
+    onClick: (DownloadEntry) -> Unit,
+    onCancel: (DownloadEntry) -> Unit,
+    onMoveUp: (DownloadEntry) -> Unit,
+    onMoveToTop: (DownloadEntry) -> Unit,
+    look: DmLook = CLASSIC_LOOK,
+) {
+    // XMB home: a glass panel that is one stop of the D-pad, its buttons reached with A.
+    if (look.focus) {
+        XmbDmCard(look, onOpen = { onClick(entry) }) {
+            QueuedCardBody(entry, position, canMoveUp, onClick, onCancel, onMoveUp, onMoveToTop, look)
+        }
+        return
+    }
+    Card(
+        onClick = { onClick(entry) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = look.cardPadH, vertical = look.cardPadV)
+            .dmFocus(look, deckShape(12.dp)),
+        shape = deckShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        QueuedCardBody(entry, position, canMoveUp, onClick, onCancel, onMoveUp, onMoveToTop, look)
+    }
+}
+
+/** The content of a [QueuedCard]: cover, name, queue position and the reorder / cancel buttons. */
+@Composable
+private fun QueuedCardBody(
+    entry: DownloadEntry,
+    position: Int,
+    canMoveUp: Boolean,
+    onOpen: (DownloadEntry) -> Unit,
+    onCancel: (DownloadEntry) -> Unit,
+    onMoveUp: (DownloadEntry) -> Unit,
+    onMoveToTop: (DownloadEntry) -> Unit,
+    look: DmLook,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(look.inner),
+    ) {
+        DownloadCoverArt(
+            entry = entry,
+            modifier = Modifier
+                .size(width = look.coverW, height = look.coverH)
+                .clip(deckShape(6.dp)),
+        )
+        Spacer(Modifier.width(look.gap))
+
+        Column(modifier = Modifier.weight(1f)) {
+            StoreBadge(entry.store)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = entry.name.ifEmpty { "${entry.store} ${entry.id}" },
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Queued · #$position",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DetailsButton(entry, onOpen, look)
+                if (canMoveUp) {
+                    OutlinedButton(
+                        onClick = { onMoveToTop(entry) },
+                        shape = deckShape(8.dp),
+                        modifier = Modifier.dmButton(look),
+                        contentPadding = PaddingValues(horizontal = look.buttonPadH, vertical = 2.dp),
+                    ) { Text("Start next", style = MaterialTheme.typography.labelSmall) }
+                    OutlinedButton(
+                        onClick = { onMoveUp(entry) },
+                        shape = deckShape(8.dp),
+                        modifier = Modifier.dmButton(look),
+                        contentPadding = PaddingValues(horizontal = look.buttonPadH, vertical = 2.dp),
+                    ) { Text("↑ Up", style = MaterialTheme.typography.labelSmall) }
+                }
+                OutlinedButton(
+                    onClick = { onCancel(entry) },
+                    shape = deckShape(8.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                    modifier = Modifier.dmButton(look),
+                    contentPadding = PaddingValues(horizontal = look.buttonPadH, vertical = 2.dp),
+                ) { Text("✕ Cancel", style = MaterialTheme.typography.labelSmall) }
+            }
+        }
+    }
+}
+
+/**
+ * Store-aware cover loader for a Manager card.
+ *
+ * Steam art is derived from the appId (its `cover` holds the appId string), so Steam rows
+ * reuse [GameCoverArt]. Every other store (Amazon now; GOG / Epic later) stores a real image
+ * URL in `cover`, which [GameCoverArt] can't render — it only knows Steam's appId→URL scheme,
+ * so an Amazon row was showing a blank/× box. For those we load the URL directly via Coil,
+ * falling back to a themed placeholder box when the URL is genuinely absent.
+ */
+@Composable
+internal fun DownloadCoverArt(entry: DownloadEntry, modifier: Modifier) {
+    if (entry.store == Store.STEAM) {
+        GameCoverArt(appId = entry.cover?.toIntOrNull() ?: entry.id.toIntOrNull() ?: 0, modifier = modifier)
+        return
+    }
+    val coverUrl = entry.cover
+    if (coverUrl.isNullOrEmpty()) {
+        Box(modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant))
+        return
+    }
+    val ctx = LocalContext.current
+    Box(
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(
+            model = ImageRequest.Builder(ctx).data(coverUrl).crossfade(true).build(),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+        )
+    }
+}
+
+/** Small store-tinted chip so a mixed-store list reads at a glance. */
+@Composable
+private fun StoreBadge(store: Store) {
+    val accent = StoreStyle.accent(store)
+    Box(
+        modifier = Modifier
+            .clip(deckShape(4.dp))
+            .background(accent.copy(alpha = 0.18f))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = StoreStyle.label(store),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = accent,
+        )
+    }
+}
+
+private val INSTALLED_GREEN = Color(0xFF4CAF50)
+// Matches the Amazon store list's amber update-available color (AmazonGamesActivity GameCard).
+private val UPDATE_AMBER = Color(0xFFFFAA00)
+
+// One shared byte formatter across the download stack (card text, detail label, shade line).
+private fun fmtSizeDm(bytes: Long): String = formatDownloadSize(bytes)
