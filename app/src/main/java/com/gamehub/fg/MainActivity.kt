@@ -133,7 +133,7 @@ class MainActivity : ComponentActivity() {
             "the home screen — Android gives no API for that without root.", topPad = 4))
         envText = TextView(this).apply {
             setTextColor(0xFFC8E6C9.toInt()); textSize = 11.5f
-            isTextSelectable = true
+            setTextIsSelectable(true)
             setPadding(0, dp(8), 0, dp(8))
         }
         root.addView(envText)
