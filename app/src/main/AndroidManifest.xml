@@ -19,6 +19,21 @@
         android:label="GH Frame Gen"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
+        <!--
+          The restore app. Ships in the same APK as a second launcher entry so it works even if the
+          main app cannot start, which matters when the thing being fixed is a stuck overlay.
+        -->
+        <activity
+            android:name="com.gamehub.fix.FixActivity"
+            android:exported="true"
+            android:label="Restore phone"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
