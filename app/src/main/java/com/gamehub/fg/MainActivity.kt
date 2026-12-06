@@ -2,6 +2,7 @@ package com.gamehub.fg
 
 import android.graphics.Color
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -15,16 +16,23 @@ import androidx.activity.ComponentActivity
 import java.io.File
 
 /**
- * One screen. Every row is either a control that writes the real control block, or a measurement.
- * Nothing here is decorative, and nothing claims success it did not observe.
+ * Three tabs, and every row on them is either a control that changes a real file or process, or a
+ * number that was measured. Nothing is decorative.
+ *
+ *  * **Frame gen** — GameHub's shim and its 10-byte control block.
+ *  * **Boost** — the emulation-layer environment (DXVK, Box64, Wine, Mesa) and this device's thermal
+ *    state, with the levers a normal app cannot pull named on the screen.
+ *  * **Run** — hands the combined environment to a host that can carry it into a game.
  */
 class MainActivity : ComponentActivity() {
 
     private lateinit var status: TextView
+    private lateinit var content: LinearLayout
+    private lateinit var tabButtons: List<Button>
+
+    // frame gen
     private lateinit var gpuText: TextView
     private lateinit var chainText: TextView
-    private lateinit var envText: TextView
-    private lateinit var hostRow: LinearLayout
     private lateinit var enabledSwitch: Switch
     private lateinit var flowScaleBar: SeekBar
     private lateinit var flowScaleLabel: TextView
@@ -32,19 +40,32 @@ class MainActivity : ComponentActivity() {
     private lateinit var multLabel: TextView
     private lateinit var readback: TextView
 
+    // boost
+    private lateinit var boostProfileText: TextView
+    private lateinit var boostEnvText: TextView
+    private lateinit var boostLiveText: TextView
+    private lateinit var boostLimitsText: TextView
+    private lateinit var monitor: BoostMonitor
+    private var profile: BoostEngine.Profile = BoostEngine.PERFORMANCE
+
+    // run
+    private lateinit var envText: TextView
+    private lateinit var hostRow: LinearLayout
+
     private var multiplier = 2
     private var gpu: GpuSupport.Info? = null
     private var turnip: File? = null
+    private var tab = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(build())
 
         val r = ShimInstaller.install(this)
-        status.text = if (r.ok) "Shim installed · control block at ${r.controlPath}"
-                       else r.message
-        refreshChain()
+        status.text = if (r.ok) "Shim installed · ${r.controlPath}" else r.message
         writeControl()
+        showTab(0)
+
         GpuSupport.probe(this) { info ->
             gpu = info
             gpuText.text = "${info.family}\n${info.renderer}\n${info.shortVerdict}\n" +
@@ -54,57 +75,101 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // ---- shells -------------------------------------------------------------------------------
+
     private fun build(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xFF08090C.toInt())
-            setPadding(dp(18), dp(28), dp(18), dp(24))
         }
-
-        root.addView(title("GameHub frame generation"))
-        root.addView(body("Drives Tencent's own AI frame-generation shim (libGameScopeVK, taken from " +
-            "GameHub 6.0.1) using GameHub's own 10-byte control block. Not a reimplementation."))
-
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(24), dp(18), 0)
+        }
+        header.addView(TextView(this).apply {
+            text = "GameHub frame generation"
+            setTextColor(Color.WHITE); textSize = 22f
+        })
         status = TextView(this).apply {
-            setTextColor(0xFF9AA4B2.toInt()); textSize = 12f
-            setPadding(0, dp(12), 0, dp(6))
+            setTextColor(0xFF9AA4B2.toInt()); textSize = 11.5f
+            setPadding(0, dp(6), 0, dp(8))
         }
-        root.addView(status)
+        header.addView(status)
 
-        // ---- this device
-        root.addView(title("This device", 15f))
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(12), 0, dp(12), dp(6))
+        }
+        val labels = listOf("Frame gen", "Boost", "Run")
+        tabButtons = labels.mapIndexed { i, label ->
+            Button(this).apply {
+                text = label
+                isAllCaps = false
+                textSize = 13f
+                setOnClickListener { showTab(i) }
+            }.also { b -> bar.addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) }
+        }
+        header.addView(bar)
+
+        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply { addView(content) }
+
+        root.addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        root.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        return root
+    }
+
+    private fun showTab(i: Int) {
+        tab = i
+        tabButtons.forEachIndexed { idx, b ->
+            b.alpha = if (idx == i) 1f else 0.45f
+        }
+        content.removeAllViews()
+        when (i) {
+            0 -> content.addView(frameGenView())
+            1 -> content.addView(boostView())
+            else -> content.addView(runView())
+        }
+    }
+
+    // ---- tab 1: frame generation --------------------------------------------------------------
+
+    private fun frameGenView(): View {
+        val v = page()
+        v.addView(body("GameHub's own shim (libGameScopeVK, from 6.0.1) driven through GameHub's " +
+            "10-byte control block. Not a reimplementation."))
+
+        v.addView(title("This device", 15f))
         gpuText = TextView(this).apply {
             setTextColor(0xFFFFFFFF.toInt()); textSize = 12.5f
             setPadding(0, dp(4), 0, dp(10))
-            text = "Reading the GPU…"
+            text = gpu?.let { "${it.family}\n${it.renderer}\n${it.shortVerdict}" }
+                ?: "Reading the GPU…"
         }
-        root.addView(gpuText)
+        v.addView(gpuText)
 
-        // ---- the chain this app sets
-        root.addView(title("Driver chain", 15f))
+        v.addView(title("Driver chain", 15f))
         chainText = TextView(this).apply {
             setTextColor(0xFFC8E6C9.toInt()); textSize = 11.5f
             setTextIsSelectable(true)
-            setPadding(0, dp(4), 0, dp(6))
+            setPadding(0, dp(4), 0, dp(8))
         }
-        root.addView(chainText)
+        v.addView(chainText)
 
-        // ---- controls
-        root.addView(title("Frame generation", 15f))
+        v.addView(title("Control block", 15f))
         enabledSwitch = Switch(this).apply {
             text = "Enable AI frame generation"
             isChecked = true
             setOnCheckedChangeListener { _, _ -> writeControl() }
         }
-        root.addView(enabledSwitch)
-        root.addView(body("Byte 2 of the block. GameHub's compositor reads it every frame.", topPad = 2))
+        v.addView(enabledSwitch)
 
         flowScaleLabel = TextView(this).apply {
             setTextColor(0xFF9AA4B2.toInt()); textSize = 12f
             text = "Motion estimation scale: 100%"
             setPadding(0, dp(10), 0, 0)
         }
-        root.addView(flowScaleLabel)
+        v.addView(flowScaleLabel)
         flowScaleBar = SeekBar(this).apply {
             max = 80
             progress = 80
@@ -117,27 +182,24 @@ class MainActivity : ComponentActivity() {
                 override fun onStopTrackingTouch(sb: SeekBar?) {}
             })
         }
-        root.addView(flowScaleBar)
-        root.addView(body("Float32 at bytes 4-7, clamped 0.2-1.0 by the shim's own reader. " +
-            "Lower trades precision for GPU time.", topPad = 0))
+        v.addView(flowScaleBar)
 
         modelSwitch = Switch(this).apply {
             text = "Clear model (sharper, more GPU)"
             setOnCheckedChangeListener { _, _ -> writeControl() }
         }
-        root.addView(modelSwitch)
-        root.addView(body("Byte 8: 0 = standard, 1 = clear.", topPad = 2))
+        v.addView(modelSwitch)
 
-        val multRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        multRow.addView(body("Multiplier", topPad = 12))
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(body("Multiplier", topPad = 12))
         multLabel = TextView(this).apply {
             setTextColor(0xFFFFFFFF.toInt()); textSize = 13f
-            text = "  2x"
+            text = "  ${multiplier}x"
             setPadding(0, dp(12), 0, 0)
         }
-        multRow.addView(multLabel)
-        root.addView(multRow)
-        root.addView(Button(this).apply {
+        row.addView(multLabel)
+        v.addView(row)
+        v.addView(Button(this).apply {
             text = "Cycle multiplier"
             isAllCaps = false
             setOnClickListener {
@@ -146,44 +208,165 @@ class MainActivity : ComponentActivity() {
                 writeControl()
             }
         })
-        root.addView(body("Byte 9. GameHub ships 2x; 3x and 4x are what the field accepts, not " +
-            "what GameHub itself renders.", topPad = 0))
 
         readback = TextView(this).apply {
             setTextColor(0xFFFFD180.toInt()); textSize = 11.5f
             setTextIsSelectable(true)
             setPadding(0, dp(10), 0, dp(4))
         }
-        root.addView(readback)
+        v.addView(readback)
+        writeControl()
+        refreshChain()
+        return v
+    }
 
-        // ---- run a game
-        root.addView(title("Hand it to a game", 15f))
-        root.addView(body("A Vulkan ICD is chosen by the environment a process starts with. This app " +
-            "can set that for a process it starts, and cannot for a game started from the home " +
-            "screen — Android has no API for that without root.", topPad = 4))
-        envText = TextView(this).apply {
-            setTextColor(0xFFC8E6C9.toInt()); textSize = 11f
-            setTextIsSelectable(true)
-            setPadding(0, dp(6), 0, dp(6))
+    // ---- tab 2: boost -------------------------------------------------------------------------
+
+    private fun boostView(): View {
+        val v = page()
+        v.addView(body("A booster can only pull levers it is allowed to touch. This tab does the ones " +
+            "that exist, measures the thermal state, and names the ones it cannot."))
+
+        v.addView(title("Profile", 15f))
+        boostProfileText = TextView(this).apply {
+            setTextColor(Color.WHITE); textSize = 13f
+            setPadding(0, dp(6), 0, dp(2))
         }
-        root.addView(envText)
-        hostRow = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(hostRow)
+        v.addView(boostProfileText)
+        BoostEngine.PROFILES.forEach { p ->
+            v.addView(Button(this).apply {
+                text = "${p.name} — ${p.summary}"
+                isAllCaps = false
+                textSize = 12f
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setOnClickListener { applyProfile(p) }
+            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        }
 
-        // ---- limits
-        root.addView(title("What this cannot do", 15f))
-        root.addView(body(
-            "• It cannot inject into a game the home screen launches. Same limit GameHub has; it is " +
-            "why GameHub runs games inside its own container.\n" +
-            "• It cannot work on a Mali GPU. Motion estimation on Android exists only in Turnip " +
-            "(Adreno).\n" +
-            "• It cannot supply the X11/xcb libraries the shim links against. They are not part of " +
-            "Android, so the shim can be installed but not loaded by a plain Android process.\n" +
-            "• It cannot redistribute the shim. It is Tencent's file from GameHub 6.0.1.",
+        boostLiveText = TextView(this).apply {
+            setTextColor(0xFFC8E6C9.toInt()); textSize = 11.5f
+            setTextIsSelectable(true)
+            setPadding(0, dp(12), 0, dp(6))
+        }
+        v.addView(boostLiveText)
+
+        v.addView(title("What gets written", 15f))
+        boostEnvText = TextView(this).apply {
+            setTextColor(0xFF9AA4B2.toInt()); textSize = 10.5f
+            setTextIsSelectable(true)
+            setPadding(0, dp(4), 0, dp(8))
+        }
+        v.addView(boostEnvText)
+
+        v.addView(title("What a booster cannot do here", 15f))
+        boostLimitsText = TextView(this).apply {
+            setTextColor(0xFFFFB4AB.toInt()); textSize = 11.5f
+            setPadding(0, dp(4), 0, dp(6))
+        }
+        v.addView(boostLimitsText)
+
+        applyProfile(profile, initial = true)
+        return v
+    }
+
+    /**
+     * Write the profile, start the monitor, and refuse to recommend a heavier profile while the
+     * device is already throttling — that is the one piece of judgement a booster should have.
+     */
+    private fun applyProfile(p: BoostEngine.Profile, initial: Boolean = false) {
+        profile = p
+        val files = BoostEngine.writeAll(this, p)
+        BoostEngine.applyFpsLimit(this, p)
+
+        boostProfileText.text = "Active: ${p.name}"
+        boostEnvText.text = buildString {
+            append("File: ${BoostPaths.env(this@MainActivity).absolutePath}\n")
+            p.env.toSortedMap().forEach { (k, val2) -> append("  $k=$val2\n") }
+            append("  DXVK_CONFIG_FILE=${BoostPaths.dxvkConf(this@MainActivity).absolutePath}\n")
+            append("\n${BoostPaths.dxvkConf(this@MainActivity).name}:\n")
+            p.dxvkConf.toSortedMap().forEach { (k, val2) -> append("  $k = $val2\n") }
+            append("\nControl block fps limit (bytes 0-1): ")
+            append(p.fpsLimit?.toString() ?: "cleared")
+        }
+
+        monitor = BoostMonitor(this).also { m ->
+            m.start(p.aggressive) { updateLive() }
+        }
+
+        val levers = BoostEngine.deviceLevers()
+        boostLimitsText.text = buildString {
+            append("• CPU/GPU clocks: not settable. The governor nodes are SELinux-denied to ")
+            append("third-party apps, which is why every real booster on Play needs root or a ")
+            append("privileged OEM service. This device has ${levers.cores} cores")
+            if (levers.bigCores.isNotEmpty()) {
+                append(" (performance cores ${levers.bigCores.joinToString(",")})")
+            }
+            append(".\n")
+            append("• Sustained performance mode: only an activity can request it, and only for its ")
+            append("own window. A game must ask for it itself.\n")
+            append("• Another app's process: its priority cannot be raised from here. Only the host ")
+            append("that spawns the game can, which is why the Boost environment is handed over as ")
+            append("variables rather than applied directly.\n")
+            append("• GameHub's own Boot Boost / vendor modes: those are gated on specific package ")
+            append("IDs by the OEM and cannot be claimed by this app.")
+        }
+        if (!initial) status.text = "${p.name} profile written to ${files.first().name}"
+        updateLive()
+    }
+
+    private fun updateLive() {
+        if (!::monitor.isInitialized || !::boostLiveText.isInitialized) return
+        val fps = monitor.displayFps
+        val thermal = monitor.thermalLabel()
+        val heavy = monitor.thermalStatus >= 3 // SEVERE
+        boostLiveText.text = buildString {
+            append("Display pipeline: ")
+            append(fps?.let { "%.1f fps".format(it) } ?: "measuring…")
+            append("   (this app's own frame clock, not the game's — Android exposes no ")
+            append("cross-process counter)\n")
+            append("Thermal status: $thermal\n")
+            append("CPU priority: ")
+            append(if (profile.aggressive) "URGENT_DISPLAY + a declared frame deadline"
+                   else "default")
+            append("\n")
+            if (heavy) {
+                append("\nThe device is already throttling. A heavier profile will make the game ")
+                append("slower here, not faster — Battery is the faster choice in this state.")
+            }
+        }
+        boostLiveText.setTextColor(if (heavy) 0xFFFFB4AB.toInt() else 0xFFC8E6C9.toInt())
+    }
+
+    // ---- tab 3: run ---------------------------------------------------------------------------
+
+    private fun runView(): View {
+        val v = page()
+        v.addView(body("A Vulkan ICD is chosen by the environment a process starts with, and boost " +
+            "variables reach a game the same way. This app can set that for a process it starts, " +
+            "and cannot for a game started from the home screen."))
+
+        v.addView(title("Environment handed over", 15f))
+        envText = TextView(this).apply {
+            setTextColor(0xFFC8E6C9.toInt()); textSize = 10.5f
+            setTextIsSelectable(true)
+            setPadding(0, dp(4), 0, dp(8))
+        }
+        v.addView(envText)
+
+        hostRow = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        v.addView(hostRow)
+
+        v.addView(title("Limits", 15f))
+        v.addView(body(
+            "• Cannot inject into a game the home screen launches.\n" +
+            "• Cannot run the shim on Mali: its motion estimation needs VK_NV_optical_flow, which " +
+            "only Turnip implements, and Turnip is Adreno-only.\n" +
+            "• Cannot supply libX11/libxcb, which the shim links against and Android does not have. " +
+            "They exist only inside a Linux container.\n" +
+            "• Cannot redistribute the shim: it is Tencent's file from GameHub 6.0.1.",
             topPad = 4))
 
-        // ---- log
-        root.addView(Button(this).apply {
+        v.addView(Button(this).apply {
             text = "Show launch log"
             isAllCaps = false
             setOnClickListener {
@@ -192,40 +375,16 @@ class MainActivity : ComponentActivity() {
             }
         })
 
-        return ScrollView(this).apply { addView(root) }
+        refreshRun()
+        return v
     }
 
-    private fun writeControl() {
-        val path = Paths.control(this)
-        val ok = ControlBlock.write(
-            path,
-            enabledSwitch.isChecked,
-            (20 + flowScaleBar.progress) / 100f,
-            if (modelSwitch.isChecked) 1 else 0,
-            multiplier,
-        )
-        // Read back from the file rather than echoing what was written: the point of this row is to
-        // show what a consumer would actually see, including the shim's clamping.
-        val c = ControlBlock.read(path)
-        readback.text = when {
-            !ok -> "Could not write the control block at $path"
-            c == null -> "Wrote the control block but could not read it back."
-            else -> "Read back from ${path.name}: enabled=${if (c.enabled) 1 else 0}, " +
-                "scale=${"%.2f".format(c.flowScale)}, model=${c.model}, mult=${c.multiplier}x, " +
-                "fpsLimit(bytes 0-1, untouched)=${c.fpsLimit}"
-        }
-    }
-
-    private fun refreshChain() {
+    private fun refreshRun() {
+        if (!::envText.isInitialized) return
         turnip = Drivers.turnipPath()
         val hosts = Launcher.installedHosts(this)
-        val env = Launcher.environment(this, turnip)
-
-        val (verdict, canRun) = Drivers.verdict(this, gpu, turnip, hosts.map { it.pkg to it.label })
-        chainText.text = verdict
-        chainText.setTextColor(if (canRun) 0xFFC8E6C9.toInt() else 0xFFFFB4AB.toInt())
-
-        envText.text = env.joinToString("\n")
+        val lines = Launcher.environment(this, turnip) + "source ${BoostPaths.env(this).absolutePath}"
+        envText.text = lines.joinToString("\n")
 
         hostRow.removeAllViews()
         if (hosts.isEmpty()) {
@@ -246,8 +405,50 @@ class MainActivity : ComponentActivity() {
         hostRow.addView(Button(this).apply {
             text = "Re-check this device"
             isAllCaps = false
-            setOnClickListener { refreshChain() }
+            setOnClickListener { refreshChain(); refreshRun() }
         })
+    }
+
+    private fun refreshChain() {
+        if (!::chainText.isInitialized) return
+        turnip = Drivers.turnipPath()
+        val hosts = Launcher.installedHosts(this)
+        val (verdict, canRun) = Drivers.verdict(this, gpu, turnip, hosts.map { it.pkg to it.label })
+        chainText.text = verdict
+        chainText.setTextColor(if (canRun) 0xFFC8E6C9.toInt() else 0xFFFFB4AB.toInt())
+        refreshRun()
+    }
+
+    private fun writeControl() {
+        if (!::enabledSwitch.isInitialized) return
+        val path = Paths.control(this)
+        val ok = ControlBlock.write(
+            path,
+            enabledSwitch.isChecked,
+            (20 + flowScaleBar.progress) / 100f,
+            if (modelSwitch.isChecked) 1 else 0,
+            multiplier,
+        )
+        val c = ControlBlock.read(path)
+        readback.text = when {
+            !ok -> "Could not write the control block at $path"
+            c == null -> "Wrote the control block but could not read it back."
+            else -> "Read back from ${path.name}: enabled=${if (c.enabled) 1 else 0}, " +
+                "scale=${"%.2f".format(c.flowScale)}, model=${c.model}, mult=${c.multiplier}x, " +
+                "fpsLimit(bytes 0-1)=${c.fpsLimit}"
+        }
+    }
+
+    override fun onDestroy() {
+        if (::monitor.isInitialized) monitor.stop()
+        super.onDestroy()
+    }
+
+    // ---- small helpers ------------------------------------------------------------------------
+
+    private fun page() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(8), dp(18), dp(24))
     }
 
     private fun title(t: String, size: Float = 21f) = TextView(this).apply {

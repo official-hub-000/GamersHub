@@ -1,0 +1,16 @@
+*.iml
+.gradle/
+local.properties
+.idea/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+__pycache__/
+*.pyc
+build-report.txt
+upstream/*
+!upstream/README.md

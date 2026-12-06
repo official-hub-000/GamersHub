@@ -58,6 +58,27 @@ object ControlBlock {
     }
 
     /**
+     * Write the fps limit at bytes 0-1, which the frame-generation controls deliberately never touch.
+     *
+     * A zero means "no limit", which is what the field means when a launcher has not set one. This is
+     * the only writer of those two bytes in the app, and it exists because a battery profile's cap is
+     * exactly what the field is for.
+     */
+    fun writeFpsLimit(file: File, fps: Int): Boolean = try {
+        file.parentFile?.mkdirs()
+        RandomAccessFile(file, "rw").use { raf ->
+            if (raf.length() < SIZE) raf.setLength(SIZE.toLong())
+            val buf = raf.channel.map(FileChannel.MapMode.READ_WRITE, 0, SIZE.toLong())
+            buf.order(ByteOrder.LITTLE_ENDIAN)
+            buf.putShort(0, fps.coerceIn(0, 240).toShort())
+            buf.force()
+        }
+        true
+    } catch (_: Exception) {
+        false
+    }
+
+    /**
      * Write only the bytes this app owns.
      *
      * Never truncates an existing file and never rewrites bytes 0-1 or 3: the compositor and the

@@ -88,9 +88,18 @@ object Launcher {
         return try {
             when (host.pkg) {
                 "com.termux" -> {
-                    val cmd = env.joinToString("; ") { kv ->
+                    val exports = env.joinToString("; ") { kv ->
                         "export " + kv.substringBefore("=") + "=" + shellQuote(kv.substringAfter("="))
-                    } + "; echo frame-gen environment set - start your game from this shell"
+                    }
+                    // The boost file is sourceable, so the shell ends up with exactly the same
+                    // variables the Boost tab shows - one source of truth, not two copies.
+                    val boostFile = BoostPaths.env(ctx)
+                    val source = if (boostFile.exists())
+                        ". " + shellQuote(boostFile.absolutePath) else ""
+                    val cmd = listOf(exports, source)
+                        .filter { it.isNotBlank() }
+                        .joinToString("; ") +
+                        "; echo frame-gen and boost environment set - start your game from this shell"
                     val i = Intent().apply {
                         setClassName("com.termux", "com.termux.app.RunCommandService")
                         action = "com.termux.RUN_COMMAND"

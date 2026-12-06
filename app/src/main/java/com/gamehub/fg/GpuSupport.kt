@@ -22,9 +22,11 @@ object GpuSupport {
         val vendor: String,
         val isAdreno: Boolean,
         val isMali: Boolean,
+        val probed: Boolean = true,
     ) {
         val family: String
             get() = when {
+                !probed -> "could not be read"
                 isAdreno -> "Adreno (Qualcomm)"
                 isMali -> "Mali (Arm)"
                 renderer.contains("PowerVR", true) -> "PowerVR (Imagination)"
@@ -35,6 +37,8 @@ object GpuSupport {
         /** One sentence the user can act on. */
         val shortVerdict: String
             get() = when {
+                !probed -> "The GL driver returned no context, so the GPU family is unknown. " +
+                    "Frame generation cannot be claimed to work without this."
                 isAdreno -> "Adreno — the hardware family Turnip supports."
                 isMali -> "Mali — Turnip does not support this GPU, so frame generation cannot run."
                 else -> "Not an Adreno GPU, so Turnip cannot drive it."
@@ -48,6 +52,20 @@ object GpuSupport {
      * context is current, and a null renderer string would be reported as "unknown GPU" everywhere.
      */
     fun probe(activity: Activity, onResult: (Info) -> Unit) {
+        // The screenshot of this build showed "Reading the GPU..." forever: if GLSurfaceView fails
+        // to create a context the renderer callback never runs and the screen waits for a result
+        // that cannot arrive. Deliver exactly one answer, and an honest "unavailable" one when the
+        // context does not come up.
+        var delivered = false
+        val deliver: (Info) -> Unit = { info ->
+            if (!delivered) {
+                delivered = true
+                onResult(info)
+            }
+        }
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            deliver(Info("", "", false, false, probed = false))
+        }, 2500)
         activity.runOnUiThread {
             val view = GLSurfaceView(activity)
             view.setEGLContextClientVersion(2)
@@ -64,7 +82,7 @@ object GpuSupport {
                     )
                     activity.runOnUiThread {
                         view.visibility = View.GONE
-                        onResult(info)
+                        deliver(info)
                     }
                 }
 

@@ -1,0 +1,173 @@
+name: build
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  gates:
+    name: gates (no Android SDK needed)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy
+
+      - name: Repo checks
+        run: python3 tools/check_repo.py
+
+      - name: FSR pixel gate
+        run: python3 tools/check_fsr_pixels.py
+
+      - name: Frame generation gate
+        run: python3 tools/check_framegen.py
+
+      # The network's own training gate: convolution adjoint, finite-difference gradients, and that
+      # the model can actually overfit two samples. Slow (about a second), so it runs every push.
+      - name: Training machinery gate
+        run: python3 tools/vfi/check_training.py
+
+      # Are the baked shaders the trained model? Compares every literal against the float16 blob,
+      # re-executes each pass's arithmetic and compares it to the numpy forward pass, and asserts the
+      # binding counts fit ES 3.1.
+      - name: Baked model gate
+        run: python3 tools/vfi/check_baked.py
+
+      # And does the six-pass graph, wired the way Neural.kt wires it, reproduce the model end to end?
+      - name: Baked pipeline gate
+        run: python3 tools/vfi/check_pipeline.py
+
+      # The post-processing shaders, executed: monotonic tone curve, a CRT that actually dims and
+      # masks, and an enhancement level that moves every component the same way.
+      - name: Post-processing gate
+        run: python3 tools/check_fx.py
+
+      # Is every HUD number measured, and is every gap stated? Fails on an invented value.
+      - name: HUD honesty gate
+        run: python3 tools/check_hud.py
+
+      # Does the engine detector prefer file evidence over a package-name guess, and say which it
+      # used?
+      - name: Engine detection gate
+        run: python3 tools/check_engine.py
+
+      # Would the UI throw? addView(view, dp(46)) reads like a height and is a child index; that
+      # crashed the app on launch. A compiler cannot see it: both overloads are valid Kotlin.
+      - name: UI construction gate
+        run: python3 tools/check_ui.py
+
+      # Does GL have a current context before the first shader compiles? It did not, so every GL call
+      # was a no-op and the failure printed itself as an empty string.
+      - name: OpenGL context gate
+        run: python3 tools/check_gl.py
+
+      # An uncaught throw on a background thread is a process death, and a required API call left
+      # out is the same. Pressing Start did both: no MediaProjection.Callback, no try around it.
+      - name: Android runtime gate
+        run: python3 tools/check_android.py
+
+  apk:
+    name: apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build
+        id: build
+        continue-on-error: true
+        run: |
+          # `set +e` and an explicit capture: with `pipefail` off and the redirect in place, `$?`
+          # read immediately after is the exit of the redirect, not of gradle. That is how an
+          # earlier run of this workflow reported "success" while the Kotlin compiler had failed
+          # and no APK existed — the job's green tick was vacuous, which is worse than a red one.
+          set +e
+          gradle :app:assembleRelease --no-daemon --console=plain --stacktrace > build.log 2>&1
+          status=$?
+          echo "exit=$status" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Show build result
+        if: always()
+        run: |
+          echo "gradle exit: ${{ steps.build.outputs.exit }}"
+          echo "--- compiler errors ---"
+          grep -E "^e: " build.log | head -40 || echo "(none)"
+          echo "--- last 60 lines of build.log ---"
+          tail -60 build.log || true
+
+      # Actions logs live on a blob host this project's agent cannot reach, so a failed build
+      # reports itself by committing its log. `[skip ci]` keeps that from starting another run.
+      - name: Publish build report
+        if: always()
+        run: |
+          {
+            echo "gradle exit: ${{ steps.build.outputs.exit }}"
+            echo "apk files:"
+            find app/build/outputs -name '*.apk' -exec ls -l {} \; || true
+            echo "sha256: $(find app/build/outputs -name '*.apk' -exec sha256sum {} \; || true)"
+            echo
+            echo "--- errors ---"
+            grep -nE "^(e:|error:|FAILURE|\* What went wrong|Caused by)" -A 6 build.log | head -120 || echo "(none matched)"
+            echo
+            echo "--- tail ---"
+            tail -60 build.log
+          } > build-report.txt
+          git config user.name "ci"
+          git config user.email "ci@localhost"
+          git add build-report.txt
+          git commit -q -m "build report [skip ci]" || exit 0
+          git push || true
+
+      # Fail the job when the build failed or produced nothing.
+      #
+      # Deliberately after the report is committed, so the failure's log survives the job. Before
+      # this step existed, a compile error left the job green and the only trace was a file nobody
+      # was watching.
+      - name: Fail if the build failed or produced no APK
+        if: always()
+        run: |
+          if [ "${{ steps.build.outputs.exit }}" != "0" ]; then
+            echo "::error::gradle exited ${{ steps.build.outputs.exit }}"
+            exit 1
+          fi
+          if ! find app/build/outputs/apk -name '*.apk' | grep -q .; then
+            echo "::error::gradle reported success but no APK exists"
+            exit 1
+          fi
+          echo "build succeeded and produced an APK"
+
+      # Actions artifacts are unusable here: the account's artifact storage quota is exhausted.
+      # Release assets have their own allowance, and a release is also a stable download link.
+      - name: Publish APK to a release
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          apk=$(find app/build/outputs/apk/release -name '*.apk' | head -1 || true)
+          if [ -z "$apk" ]; then
+            echo "no APK was produced; nothing to publish"
+            exit 0
+          fi
+          tag="build-${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" "$apk" \
+            --title "Graphics boost build ${GITHUB_RUN_NUMBER}" \
+            --notes-file build-report.txt \
+            --target "${GITHUB_SHA}"
+          echo "published $tag"
