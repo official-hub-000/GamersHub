@@ -1,7 +1,7 @@
 Installs Tencent's AI frame-generation shim (`libGameScopeVK.so`, from GameHub 6.0.1) and writes
 GameHub's own 10-byte control block. Not a reimplementation.
 
-**Read this before installing.** The app measuresyour device and states which limit blocks it:
+**Read this before installing.** The app measures your device and states which limit blocks it:
 
 - The shim's `DT_NEEDED` includes `libX11`, `libX11-xcb`, `libxcb`, `libxcb-dri3` and
   `libxcb-present`. None of these exist in Android outside GameHub's own Linux container, so a plain
