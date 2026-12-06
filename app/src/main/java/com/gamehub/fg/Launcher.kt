@@ -90,7 +90,7 @@ object Launcher {
                 "com.termux" -> {
                     val cmd = env.joinToString("; ") { kv ->
                         "export " + kv.substringBefore("=") + "=" + shellQuote(kv.substringAfter("="))
-                    } + "; echo \\"frame-gen environment set — start your game from this shell\\""
+                    } + "; echo frame-gen environment set - start your game from this shell"
                     val i = Intent().apply {
                         setClassName("com.termux", "com.termux.app.RunCommandService")
                         action = "com.termux.RUN_COMMAND"

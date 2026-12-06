@@ -1,7 +1,6 @@
 package com.gamehub.fg
 
 import android.content.Context
-import android.content.pm.PackageManager
 
 /**
  * What the device's Vulkan stack actually reports.
@@ -27,18 +26,22 @@ object VulkanProbe {
      */
     fun version(ctx: Context): Pair<Int, Int>? {
         val f = feature(ctx, "android.hardware.vulkan.version") ?: return null
-        val v = f.version
+        val v = f.versionCode
         if (v <= 0) return null
         return (v shr 22) to ((v shr 12) and 0x3FF)
     }
 
     /** Hardware feature level 0..5, or null when the device does not report one. */
-    fun level(ctx: Context): Int? = feature(ctx, "android.hardware.vulkan.level")?.version
+    fun level(ctx: Context): Int? = feature(ctx, "android.hardware.vulkan.level")?.versionCode
 
-    private fun feature(ctx: Context, name: String): PackageManager.FeatureInfo? =
+    /** Small stand-in so this file needs no compile-time dependency on the FeatureInfo type. */
+    private class Feature(val versionCode: Int)
+
+    private fun feature(ctx: Context, name: String): Feature? =
         try {
             ctx.packageManager.systemAvailableFeatures
                 ?.firstOrNull { it.name == name && it.version > 0 }
+                ?.let { Feature(it.version) }
         } catch (_: Exception) {
             null
         }
