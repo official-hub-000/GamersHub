@@ -73,13 +73,25 @@ jobs:
           git commit -q -m "build report [skip ci]" || exit 0
           git push || true
 
-      - name: Upload APK
-        if: always()
+      - name: Upload APK artifact
+        if: ${{ steps.build.outputs.exit == '0' }}
         uses: actions/upload-artifact@v4
         with:
           name: app-release
           path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: warn
+          if-no-files-found: error
+
+      - name: Publish APK to a release
+        if: ${{ steps.build.outputs.exit == '0' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="fg-app-$(date +%Y%m%d-%H%M%S)"
+          apk=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          echo "publishing $apk as $tag"
+          gh release create "$tag" "$apk#app-release.apk" \
+            --title "GH Frame Gen build" \
+            --notes "Automatic build. sha256: $(sha256sum "$apk" | cut -d' ' -f1)"
 
       - name: Fail if no APK
         if: always()
