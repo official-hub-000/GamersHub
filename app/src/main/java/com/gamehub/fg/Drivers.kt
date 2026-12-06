@@ -107,12 +107,25 @@ object Drivers {
         val sb = StringBuilder()
         var canRun = true
 
-        if (gpu?.isAdreno == false) {
-            canRun = false
-            sb.append("${gpu.family}: the shim's motion estimation needs VK_NV_optical_flow, which ")
-            sb.append("only Turnip implements, and Turnip is Adreno-only.\n")
-        } else if (gpu?.isAdreno == true) {
-            sb.append("${gpu.family}: the hardware family Turnip supports.\n")
+        // Three distinct cases, because a failed probe is not evidence of a non-Adreno GPU. The
+        // previous version collapsed them and printed the shim explanation after the words "could
+        // not be read", which read as nonsense on the device.
+        when {
+            gpu == null -> {
+                canRun = false
+                sb.append("GPU: still probing.\n")
+            }
+            !gpu.probed -> {
+                // Do not claim Mali, do not claim Adreno. Fall through to the library checks, which
+                // are independent evidence and already decide the outcome on this device.
+                sb.append("GPU family: not readable (the GL driver returned no context).\n")
+            }
+            gpu.isAdreno -> sb.append("${gpu.family}: the hardware family Turnip supports.\n")
+            else -> {
+                canRun = false
+                sb.append("${gpu.family}: motion estimation needs VK_NV_optical_flow, which only ")
+                sb.append("Turnip implements, and Turnip is Adreno-only.\n")
+            }
         }
 
         if (missingX11.isNotEmpty()) {

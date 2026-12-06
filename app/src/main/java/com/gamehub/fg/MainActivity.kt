@@ -66,12 +66,12 @@ class MainActivity : ComponentActivity() {
         writeControl()
         showTab(0)
 
-        GpuSupport.probe(this) { info ->
-            gpu = info
-            gpuText.text = "${info.family}\n${info.renderer}\n${info.shortVerdict}\n" +
-                VulkanProbe.describe(this)
-            gpuText.setTextColor(if (info.isAdreno) 0xFFC8E6C9.toInt() else 0xFFFFB4AB.toInt())
-            refreshChain()
+        GpuSupport.probe { info ->
+            runOnUiThread {
+                gpu = info
+                applyGpu()
+                refreshChain()
+            }
         }
     }
 
@@ -143,10 +143,9 @@ class MainActivity : ComponentActivity() {
         gpuText = TextView(this).apply {
             setTextColor(0xFFFFFFFF.toInt()); textSize = 12.5f
             setPadding(0, dp(4), 0, dp(10))
-            text = gpu?.let { "${it.family}\n${it.renderer}\n${it.shortVerdict}" }
-                ?: "Reading the GPU…"
         }
         v.addView(gpuText)
+        applyGpu()
 
         v.addView(title("Driver chain", 15f))
         chainText = TextView(this).apply {
@@ -289,6 +288,9 @@ class MainActivity : ComponentActivity() {
             append(p.fpsLimit?.toString() ?: "cleared")
         }
 
+        // Switching profile twice must not leave two frame callbacks and two thermal listeners
+        // running: the old monitor is stopped before a new one starts.
+        if (::monitor.isInitialized) monitor.stop()
         monitor = BoostMonitor(this).also { m ->
             m.start(p.aggressive) { updateLive() }
         }
@@ -407,6 +409,28 @@ class MainActivity : ComponentActivity() {
             isAllCaps = false
             setOnClickListener { refreshChain(); refreshRun() }
         })
+    }
+
+    /** Paint the GPU row from whatever the probe has, including "still coming" and "failed". */
+    private fun applyGpu() {
+        if (!::gpuText.isInitialized) return
+        val i = gpu
+        gpuText.text = when {
+            i == null -> "Reading the GPU…"
+            else -> buildString {
+                append(i.family)
+                if (i.renderer.isNotBlank()) append("\n").append(i.renderer)
+                append("\n").append(i.shortVerdict)
+                append("\n").append(i.provenance).append(" · ").append(VulkanProbe.describe(this@MainActivity))
+            }
+        }
+        gpuText.setTextColor(
+            when {
+                i == null -> 0xFF9AA4B2.toInt()
+                i.isAdreno -> 0xFFC8E6C9.toInt()
+                else -> 0xFFFFB4AB.toInt()
+            }
+        )
     }
 
     private fun refreshChain() {
