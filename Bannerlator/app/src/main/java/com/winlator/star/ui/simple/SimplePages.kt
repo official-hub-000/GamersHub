@@ -1,0 +1,597 @@
+package com.winlator.star.ui.simple
+
+import android.app.Activity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.key
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Edit
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.ViewModule
+import androidx.compose.material.icons.filled.PhotoSizeSelectLarge
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.ViewQuilt
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Gamepad
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavType
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
+import com.winlator.star.store.SaveManagerScreen
+import com.winlator.star.ui.HelpSupportDialog
+import com.winlator.star.ui.Screen
+import com.winlator.star.ui.deck.DeckSetup
+import com.winlator.star.ui.screens.FileManagerScreen
+import com.winlator.star.ui.screens.LogManagerScreen
+import com.winlator.star.ControlsEditorActivity
+import com.winlator.star.ExternalControllerBindingsActivity
+import com.winlator.star.XServerDisplayActivity
+import com.winlator.star.XrActivity
+import com.winlator.star.container.Container
+import com.winlator.star.contents.AdrenotoolsManager
+import com.winlator.star.contents.DriverInstaller
+import com.winlator.star.contents.ContentProfile
+import com.winlator.star.contents.ContentsManager
+import com.winlator.star.core.GameSaveBackup
+import com.winlator.star.inputcontrols.CommunityProfiles
+import com.winlator.star.inputcontrols.CommunitySection
+import com.winlator.star.inputcontrols.ControlsProfile
+import com.winlator.star.inputcontrols.ExternalController
+import com.winlator.star.inputcontrols.InputControlsManager
+import com.winlator.star.store.download.ContentDownloadPhase
+import com.winlator.star.store.download.ContentDownloadRegistry
+import com.winlator.star.ui.controllertest.SettingsControllerTestDialog
+import com.winlator.star.ui.deck.DeckRoutes
+import com.winlator.star.ui.deck.settings.DeckSettingsRoutes
+import com.winlator.star.ui.screens.ContainersViewModel
+import com.winlator.star.ui.screens.OutlinedAlertDialog
+import com.winlator.star.ui.screens.adrenodownload.DriverSources
+import com.winlator.star.ui.screens.adrenodownload.RemoteDriverEntry
+import com.winlator.star.ui.screens.adrenodownload.RemoteDriverRepository
+import com.winlator.star.ui.screens.contents.ContentsHubViewModel
+import com.winlator.star.ui.screens.contents.ContentsInstaller
+import com.winlator.star.ui.screens.contents.ContentsTypes
+import com.winlator.star.ui.screens.contents.SetAsDefault
+import com.winlator.star.ui.screens.contents.SetAsDefaultSheet
+import com.winlator.star.util.InAppFilePicker
+import com.winlator.star.core.AppOrientation
+import com.winlator.star.ui.components.ColorPicker
+import com.winlator.star.ui.theme.AppThemeState
+import com.winlator.star.ui.theme.CUSTOM_PRESET_INDEX
+import com.winlator.star.ui.theme.themePresets
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/** The Simple style's own page routes, registered by the Deck shell next to the Deck ones. */
+internal object SimpleRoutes {
+    const val TOOLS = "simple_tools"
+    const val FILES = "simple_files"
+    const val SAVES = "simple_saves"
+    const val LOGS = "simple_logs"
+    const val CONTAINERS = "simple_containers"
+    const val COMPONENT_SOURCE = "simple_component_source?i={i}"
+    /** Lab's Contents, on its first tab. */
+    const val DRIVERS = "simple_drivers"
+    /** The route Lab's Contents is registered under: [DRIVERS] with the tab to open first. */
+    const val CONTENTS_PAGE = "simple_drivers?tab={tab}"
+    const val CONTROLS = "simple_controls"
+    const val APPEARANCE = "simple_appearance"
+
+    fun componentSource(i: Int) = "simple_component_source?i=$i"
+    /** Lab's Contents on [tab]: "download", "installed", "files" or "linux". */
+    fun contents(tab: String) = "simple_drivers?tab=$tab"
+}
+
+/** Calls [action] each time this page is shown again (after an editor, an activity or the file picker). */
+@Composable
+internal fun OnResume(action: () -> Unit) {
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) action() }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+}
+
+internal fun toast(ctx: android.content.Context, text: String) {
+    com.winlator.star.sound.UiSounds.cue(com.winlator.star.sound.UiCue.TOAST)
+    Toast.makeText(ctx, text, Toast.LENGTH_SHORT).show()
+}
+
+/** A name to type (a new controls profile, a rename). */
+@Composable
+private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    OutlinedAlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = { if (text.isNotBlank()) onDone(text.trim()) }, enabled = text.isNotBlank()) { Text("OK") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L("Cancel")) } },
+        title = { Text(title) },
+        text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true) },
+    )
+}
+
+// ───────────────────────────── Tools ─────────────────────────────
+
+/** Tools: the file manager, save backups, Winlator's saves, logs, wrappers and drivers, and the account, About and help. */
+@Composable
+internal fun SimpleToolsPage(onNavigate: (String) -> Unit, onBack: () -> Unit, onMyAccount: () -> Unit, onAbout: () -> Unit) {
+    val context = LocalContext.current
+    var showHelp by remember { mutableStateOf(false) }
+    SimpleMenuPage(
+        overline = L("Manage"),
+        title = L("Tools"),
+        sections = listOf(
+            MenuSection(
+                key = "tools",
+                title = L("Tools"),
+                icon = Icons.Filled.Build,
+                entries = listOf(
+                    MenuEntry("files", L("File manager"), L("Internal storage, SD card and every container's drives"), icon = Icons.Filled.FolderOpen, onA = { onNavigate(SimpleRoutes.FILES) }),
+                    MenuEntry("saves", L("Save Manager"), L("Back up, restore and sync game saves"), icon = Icons.Filled.Save, onA = { onNavigate(SimpleRoutes.SAVES) }),
+                    MenuEntry("winsaves", L("Winlator saves"), L("Save slots kept with a container"), icon = Icons.Filled.Inventory2, onA = { onNavigate(LabToolRoutes.WINLATOR_SAVES) }),
+                    MenuEntry("logs", L("Game logs"), L("What each game printed while it ran"), icon = Icons.Filled.Description, onA = { onNavigate(SimpleRoutes.LOGS) }),
+                    MenuEntry("wrappers", L("Wrappers"), L("Graphics wrappers"), icon = Icons.Filled.Layers, onA = { onNavigate(LabParityRoutes.WRAPPERS) }),
+                    MenuEntry("drivers", L("GPU drivers"), L("Turnip and Qualcomm drivers"), icon = Icons.Filled.Memory, onA = { onNavigate(SimpleRoutes.contents("installed")) }),
+                ),
+            ),
+            MenuSection(
+                key = "help",
+                title = L("Help"),
+                icon = Icons.Filled.Info,
+                entries = listOf(
+                    MenuEntry("account", L("My account"), L("Sign in to manage your shared configs"), icon = Icons.Filled.AccountCircle, onA = onMyAccount),
+                    MenuEntry("about", L("About"), L("Version, updates and credits"), icon = Icons.Filled.Info, onA = onAbout),
+                    MenuEntry("help", L("Help and Support"), L("GitHub, issue tracker and Discord"), icon = Icons.Filled.HelpOutline, onA = { showHelp = true }),
+                    MenuEntry("setup", L("Run setup again"), L("Permissions, theme and stores"), icon = Icons.Filled.RestartAlt, onA = { DeckSetup.requestRerun() }),
+                ),
+            ),
+        ),
+        onBack = onBack,
+    )
+    if (showHelp) {
+        HelpSupportDialog(
+            onDismiss = { showHelp = false },
+            onOpenUrl = { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
+        )
+    }
+}
+
+/** The Simple pages, registered in the Deck shell's nav graph. */
+internal fun NavGraphBuilder.simpleRoutes(
+    open: (String) -> Unit,
+    back: () -> Unit,
+    onMyAccount: () -> Unit,
+    onAbout: () -> Unit,
+    onLaunchStore: (Screen) -> Unit,
+) {
+    composable(LabRoutes.LIBRARY) { LabLibraryPage(onNavigate = open) }
+    composable(LabRoutes.STORES) { LabStoresPage(onLaunchStore = onLaunchStore, onBack = back) }
+    composable(LabRoutes.GAME, arguments = listOf(navArgument("path") { type = NavType.StringType; defaultValue = "" })) { e ->
+        LabGamePage(path = e.arguments?.getString("path").orEmpty(), onNavigate = open, onBack = back)
+    }
+    composable(
+        LabRoutes.DETAILS,
+        arguments = listOf(navArgument("path") { type = NavType.StringType; defaultValue = "" }, navArgument("tab") { type = NavType.IntType; defaultValue = 0 }),
+    ) { e ->
+        LabGameDetailsPage(path = e.arguments?.getString("path").orEmpty(), tab = e.arguments?.getInt("tab") ?: 0, onNavigate = open, onBack = back)
+    }
+    composable(SimpleRoutes.TOOLS) { SimpleToolsPage(onNavigate = open, onBack = back, onMyAccount = onMyAccount, onAbout = onAbout) }
+    composable(SimpleRoutes.FILES) { LabFileManagerPage(onBack = back) }
+    composable(SimpleRoutes.SAVES) { SaveManagerScreen(onBack = back, lab = AppThemeState.simpleLook) }
+    composable(SimpleRoutes.LOGS) { LabLogManagerPage(onOpen = open, onBack = back) }
+    composable(SimpleRoutes.CONTAINERS) { SimpleContainersPage(onNavigate = open, onBack = back) }
+    composable(SimpleRoutes.COMPONENT_SOURCE, arguments = listOf(navArgument("i") { type = NavType.IntType; defaultValue = 0 })) { e ->
+        SimpleComponentSourcePage(index = e.arguments?.getInt("i") ?: 0, onBack = back)
+    }
+    // Lab's Contents (Classic's Contents screen as Lab lists); the rail's "Contents". SimpleRoutes.DRIVERS opens it too.
+    composable(SimpleRoutes.CONTENTS_PAGE, arguments = listOf(navArgument("tab") { type = NavType.StringType; defaultValue = "" })) { e ->
+        SimpleContentsPage(onNavigate = open, onBack = back, startSection = e.arguments?.getString("tab")?.ifBlank { null })
+    }
+    composable(SimpleRoutes.CONTROLS) { SimpleControlsPage(onBack = back) }
+    composable(SimpleRoutes.APPEARANCE) { SimpleAppearancePage(onBack = back) }
+    labParityRoutes(open, back)
+}
+
+// ───────────────────────────── Appearance ─────────────────────────────
+
+/** Appearance: interface style, Simple layout, theme, accent colour, orientation and sizes, on the same AppThemeState as the Appearance screen. */
+@Composable
+internal fun SimpleAppearancePage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val uiStyle by AppThemeState.uiStyle.collectAsState()
+    val xmbHome by AppThemeState.deckXmbHome.collectAsState()
+    val simpleHome by AppThemeState.simpleHome.collectAsState()
+    val preset by AppThemeState.presetIndex.collectAsState()
+    val customAccent by AppThemeState.customAccent.collectAsState()
+    val uiScale by AppThemeState.uiScale.collectAsState()
+    val fontScale by AppThemeState.fontScale.collectAsState()
+    var orientation by remember { mutableStateOf(AppOrientation.mode(context)) }
+    var accentOpen by remember { mutableStateOf(false) }
+    var labelsOpen by remember { mutableStateOf(false) }
+    fun mark(label: String, on: Boolean) = if (on) "$label  ✓" else label
+
+    val style = when {
+        uiStyle != AppThemeState.UI_STYLE_DECK -> "Classic"
+        xmbHome -> "XMB"
+        simpleHome -> "Lab"
+        else -> "Deck"
+    }
+    val styles = listOf(
+        MenuAction(mark("Lab", style == "Lab"), { AppThemeState.setDeckXmbHome(false); AppThemeState.setSimpleHome(true); AppThemeState.setUiStyle(AppThemeState.UI_STYLE_DECK) }),
+        MenuAction(mark("Deck", style == "Deck"), { AppThemeState.setDeckXmbHome(false); AppThemeState.setSimpleHome(false); AppThemeState.setUiStyle(AppThemeState.UI_STYLE_DECK) }),
+        MenuAction(mark("XMB", style == "XMB"), { AppThemeState.setDeckXmbHome(true); AppThemeState.setUiStyle(AppThemeState.UI_STYLE_DECK) }),
+        MenuAction(mark("Classic", style == "Classic"), { AppThemeState.setUiStyle(AppThemeState.UI_STYLE_CLASSIC) }),
+    )
+    val orientations = listOf(AppOrientation.AUTO to L("Auto"), AppOrientation.PORTRAIT to L("Portrait"), AppOrientation.LANDSCAPE to L("Landscape"))
+    fun pct(f: Float) = "${(f * 100).roundToInt()}%"
+
+    val langTag = LabLang.tag(context)
+    val look = listOf(
+        // Lab's language: every language Lab is translated into, each named in its own language.
+        MenuEntry(
+            "language", L("Language"), trailing = LabLang.name(context), icon = Icons.Filled.Translate,
+            actions = LabLang.LANGUAGES.map { (t, n) ->
+                MenuAction(
+                    mark(if (t.isEmpty()) L("System default") else n, t == langTag),
+                    { (context as? Activity)?.let { LabLang.set(it, t) } },
+                    confirm = if (t == langTag) null else L("Bannerlator restarts to switch the language."),
+                )
+            },
+        ),
+        MenuEntry("style", L("Interface style"), L("Lab, Deck, XMB or Classic"), trailing = style, icon = Icons.Filled.Dashboard, actions = styles),
+        MenuEntry(
+            "look", L("Look"), L("Dark or light; the accent is your theme's"), trailing = if (AppThemeState.labLight) L("Light") else L("Dark"), icon = Icons.Filled.Palette,
+            actions = listOf(
+                MenuAction(mark(L("Dark"), !AppThemeState.labLight), { AppThemeState.setLabLight(false) }),
+                MenuAction(mark(L("Light"), AppThemeState.labLight), { AppThemeState.setLabLight(true) }),
+            ),
+        ),
+        // Game art (LabArt): the art behind the game pages, previews in Home's big tile, how the tiles sit over it, the cards.
+        MenuEntry(
+            "gameart", L("Game art background"), L("Off, game art, 3D art that slowly drifts in depth, or with previews: a trailer in Home's big tile"),
+            trailing = LabArt.label(LabArt.MODES, LabArt.mode), icon = Icons.Filled.Image,
+            actions = LabArt.MODES.map { (v, l) -> MenuAction(mark(L(l), v == LabArt.mode), { LabArt.chooseMode(v) }) },
+        ),
+        MenuEntry("wifi", L("Previews on Wi-Fi only"), L("Trailers download only on Wi-Fi"), icon = Icons.Filled.Wifi, toggle = LabArt.wifiOnly, onA = { LabArt.chooseWifiOnly(!LabArt.wifiOnly) }),
+        MenuEntry("sound", L("Preview sound"), L("Off: previews play muted"), icon = Icons.AutoMirrored.Filled.VolumeUp, toggle = LabArt.sound, onA = { LabArt.chooseSound(!LabArt.sound) }),
+        MenuEntry(
+            "panels", L("Panels over art"), L("How see-through the tiles are over the art"), trailing = LabArt.label(LabArt.PANELS, LabArt.panels), icon = Icons.Filled.Layers,
+            actions = LabArt.PANELS.map { (v, l) -> MenuAction(mark(L(l), v == LabArt.panels), { LabArt.choosePanels(v) }) },
+        ),
+        MenuEntry("grid", L("Grid over art"), L("Lab's graph paper and signals on top of the art"), icon = Icons.Filled.GridOn, toggle = LabArt.grid, onA = { LabArt.chooseGrid(!LabArt.grid) }),
+        MenuEntry(
+            "cards", L("Library cards"), L("Covers, wide covers or icons on Home and Library"), trailing = LabArt.label(LabArt.CARDS, LabArt.cards), icon = Icons.Filled.ViewModule,
+            actions = LabArt.CARDS.map { (v, l) -> MenuAction(mark(L(l), v == LabArt.cards), { LabArt.chooseCards(v) }) },
+        ),
+        MenuEntry(
+            "cardsize", L("Card size"), L("The Library grid"), trailing = LabArt.label(LabArt.SIZES, LabArt.cardSize), icon = Icons.Filled.PhotoSizeSelectLarge,
+            actions = LabArt.SIZES.map { (v, l) -> MenuAction(mark(L(l), v == LabArt.cardSize), { LabArt.chooseCardSize(v) }) },
+        ),
+        MenuEntry(
+            "cardlabels", L("Card labels"), L("What Library cards show over the art"), trailing = LabArt.labelsSummary(),
+            icon = Icons.Filled.Tune, onA = { labelsOpen = true },
+        ),
+        MenuEntry(
+            "orientation", L("Orientation"), L("The app's own screens; games keep theirs"), trailing = orientations.firstOrNull { it.first == orientation }?.second,
+            icon = Icons.Filled.ScreenRotation,
+            actions = orientations.map { (m, l) ->
+                MenuAction(mark(l, m == orientation), {
+                    orientation = m
+                    AppOrientation.setMode(context, m)
+                    (context as? Activity)?.let { AppOrientation.apply(it) }
+                })
+            },
+        ),
+        MenuEntry("ui", L("Interface size"), trailing = pct(uiScale), icon = Icons.Filled.ZoomIn,
+            actions = labScaleSteps(uiScale).map { f -> MenuAction(mark(pct(f), (f * 100).roundToInt() == (uiScale * 100).roundToInt()), { AppThemeState.setUiScale(f) }) }),
+        MenuEntry("font", L("Text size"), trailing = pct(fontScale), icon = Icons.Filled.TextFields,
+            actions = labScaleSteps(fontScale).map { f -> MenuAction(mark(pct(f), (f * 100).roundToInt() == (fontScale * 100).roundToInt()), { AppThemeState.setFontScale(f) }) }),
+    ) + labDrawerEntries()
+    val themes = themePresets.mapIndexed { i, t ->
+        val custom = i == CUSTOM_PRESET_INDEX
+        MenuEntry(
+            key = "t$i",
+            title = t.name,
+            subtitle = if (custom) L("Your own accent colour · X to pick it") else null,
+            swatch = if (custom) customAccent else t.primary,
+            current = i == preset,
+            onA = { AppThemeState.setPreset(i) },
+            actions = if (custom) listOf(MenuAction(L("Pick the colour"), { accentOpen = true })) else emptyList(),
+        )
+    }
+    SimpleMenuPage(
+        overline = L("Settings"),
+        title = L("Appearance"),
+        sections = listOf(
+            MenuSection("look", L("Look"), Icons.Filled.Dashboard, look),
+            MenuSection("theme", L("Theme"), Icons.Filled.Palette, themes),
+        ),
+        onBack = onBack,
+    )
+    if (labelsOpen) LabCardLabelsSheet { labelsOpen = false }
+    if (accentOpen) {
+        OutlinedAlertDialog(
+            onDismissRequest = { accentOpen = false },
+            confirmButton = { TextButton(onClick = { accentOpen = false }) { Text(L("Done")) } },
+            title = { Text(L("Accent colour")) },
+            text = { ColorPicker(initialColor = customAccent, onColorChanged = { AppThemeState.setCustomAccent(it) }) },
+        )
+    }
+}
+
+// ───────────────────────────── Components ─────────────────────────────
+
+internal val TYPE_LABELS = mapOf(
+    "CONTENT_TYPE_WINE" to "Wine", "CONTENT_TYPE_PROTON" to "Proton", "CONTENT_TYPE_DXVK" to "DXVK", "CONTENT_TYPE_D7VK" to "D7VK",
+    "CONTENT_TYPE_VKD3D" to "VKD3D", "CONTENT_TYPE_BOX64" to "Box64", "CONTENT_TYPE_WOWBOX64" to "WOWBox64",
+    "CONTENT_TYPE_FEXCORE" to "FEXCore", "CONTENT_TYPE_BOX64EC" to "Box64EC", "CONTENT_TYPE_VEGAS" to "VEGAS",
+)
+
+/** The file name an Android content URI points at, for an install from a file. */
+internal fun displayNameOf(ctx: android.content.Context, uri: Uri): String =
+    runCatching {
+        ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: "content"
+
+// ───────────────────────────── Controls ─────────────────────────────
+
+/** Controls: the on-screen / controller profiles, the connected controllers, and the controller test. */
+@Composable
+internal fun SimpleControlsPage(onBack: () -> Unit) {
+    // Classic's Controls screen as Lab lists: the same four tabs (On-screen, Controller, Assign, Device) on the same
+    // data (InputControlsManager, the profile's controllers); Assign and Device are Lab rows (rememberLabControlsExtra).
+    val context = LocalContext.current
+    val manager = remember { InputControlsManager(context) }
+    var tick by remember { mutableIntStateOf(0) }
+    OnResume { tick++ }
+    // Controllers plugged in or out while the page is open: rebuild the list (as Classic does).
+    DisposableEffect(Unit) {
+        val im = context.getSystemService(android.content.Context.INPUT_SERVICE) as? android.hardware.input.InputManager
+        val l = object : android.hardware.input.InputManager.InputDeviceListener {
+            override fun onInputDeviceAdded(deviceId: Int) { tick++ }
+            override fun onInputDeviceRemoved(deviceId: Int) { tick++ }
+            override fun onInputDeviceChanged(deviceId: Int) { tick++ }
+        }
+        im?.registerInputDeviceListener(l, android.os.Handler(android.os.Looper.getMainLooper()))
+        onDispose { im?.unregisterInputDeviceListener(l) }
+    }
+    val profiles = remember(tick) { runCatching { manager.profiles.toList() }.getOrDefault(emptyList()) }
+    // The profile the Controller tab works on (Classic's profile picker); the first one until another is picked.
+    var selId by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(-1) }
+    val sel = profiles.firstOrNull { it.id == selId } ?: profiles.firstOrNull()
+    val layouts = remember(tick) { profiles.associate { it.id to runCatching { it.hasElementsOnDisk() }.getOrDefault(false) } }
+    // Profiles that turn a physical controller's buttons/sticks into keys or mouse.
+    val padMaps = remember(tick) {
+        profiles.associate { p ->
+            p.id to runCatching {
+                p.controllers.any { c -> (0 until c.controllerBindingCount).any { i -> c.getControllerBindingAt(i).binding.let { it.isKeyboard || it.isMouse } } }
+            }.getOrDefault(false)
+        }
+    }
+    // As Classic: the profile's saved controllers plus the connected ones, the Default template on its own row.
+    val loaded = remember(tick, sel?.id) { runCatching { sel?.loadControllers()?.toList() }.getOrNull().orEmpty() }
+    val controllers = remember(tick, sel?.id) {
+        val list = loaded.toMutableList()
+        runCatching { ExternalController.getControllers() }.getOrNull()?.forEach { c -> if (c !in list) list.add(c) }
+        list.filter { it.id != ControlsProfile.DEFAULT_CONTROLLER_ID }
+    }
+    val defaultBinds = loaded.firstOrNull { it.id == ControlsProfile.DEFAULT_CONTROLLER_ID }?.controllerBindingCount ?: 0
+    var creating by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<ControlsProfile?>(null) }
+    var testOpen by remember { mutableStateOf(false) }
+    // The online list, kept once it loaded; a failed fetch leaves it unset so opening it again retries.
+    var community by remember { mutableStateOf<List<CommunitySection>?>(null) }
+    var communityLoading by remember { mutableStateOf(false) }
+    var communityOpen by remember { mutableStateOf(false) }
+    fun importFrom(uri: Uri) {
+        val ok = runCatching {
+            val json = context.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }
+            manager.importProfile(JSONObject(json)) != null
+        }.getOrDefault(false)
+        toast(context, if (ok) L("Profile imported") else L("That file is not a controls profile"))
+        tick++
+    }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data ?: InAppFilePicker.pickedUri(result.data) ?: return@rememberLauncherForActivityResult
+        importFrom(uri)
+    }
+    val systemImporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) importFrom(uri) }
+    // As Classic: the editors slide up over the page.
+    fun slideUp() = (context as? Activity)?.overridePendingTransition(com.winlator.star.R.anim.slide_in_up, com.winlator.star.R.anim.slide_out_down)
+    fun editLayout(p: ControlsProfile) { context.startActivity(Intent(context, ControlsEditorActivity::class.java).putExtra("profile_id", p.id)); slideUp() }
+    fun bindings(p: ControlsProfile, controllerId: String = ControlsProfile.DEFAULT_CONTROLLER_ID) {
+        context.startActivity(Intent(context, ExternalControllerBindingsActivity::class.java).putExtra("profile_id", p.id).putExtra("controller_id", controllerId))
+        slideUp()
+    }
+    val extra = rememberLabControlsExtra(tick)
+    fun copyBindings(fromId: String, to: ExternalController) {
+        val p = sel ?: return
+        p.loadControllers()
+        val src = p.getController(fromId)
+        // Never copy an empty set: it would wipe the target's bindings.
+        if (src == null || src.controllerBindingCount == 0) { toast(context, L("Nothing to copy")); return }
+        p.addController(to.id)?.let { it.copyBindingsFrom(src); p.save(); tick++; toast(context, L("Bindings copied")) }
+    }
+    fun exported(f: java.io.File?) = toast(context, if (f != null) L("Exported to %1\$s", f.path) else L("Export failed"))
+
+    // ── On-screen: the profiles (pick one, edit its layout) ──
+    val onScreen = profiles.map { p ->
+        val on = p.id == sel?.id
+        MenuEntry(
+            key = "p${p.id}", title = p.name,
+            subtitle = when {
+                layouts[p.id] == true && padMaps[p.id] == true -> L("On-screen + controller")
+                layouts[p.id] == true -> L("On-screen layout")
+                padMaps[p.id] == true -> L("Controller → keyboard/mouse")
+                else -> L("No on-screen layout yet")
+            },
+            trailing = if (on) L("Selected") else null, current = on,
+            icon = Icons.Filled.Gamepad, group = L("Profiles"),
+            thumb = if (layouts[p.id] == true) ({ LabProfileThumb(p.id, tick) { selId = p.id; editLayout(p) } }) else null,
+            onA = { selId = p.id },
+            play = { selId = p.id; editLayout(p) }, playIcon = Icons.Filled.Edit, playLabel = L("Edit layout"),
+            actions = listOf(
+                MenuAction(L("Edit the on-screen layout"), { selId = p.id; editLayout(p) }),
+                MenuAction(L("Controller bindings"), { selId = p.id; bindings(p) }),
+                MenuAction(L("Rename"), { renaming = p }),
+                MenuAction(L("Duplicate"), { manager.duplicateProfile(p); tick++ }, confirm = L("Make a copy of %1\$s?", p.name)),
+                MenuAction(L("Export (.icpx)"), { exported(runCatching { manager.exportProfile(p) }.getOrNull()) }),
+                MenuAction(L("Export (.icp, older versions)"), { exported(runCatching { manager.exportLegacyProfile(p) }.getOrNull()) }),
+                MenuAction(L("Delete"), { manager.removeProfile(p); if (selId == p.id) selId = -1; tick++ }, danger = true, confirm = L("Delete %1\$s?", p.name)),
+            ),
+        )
+    } + listOf(
+        MenuEntry("import", L("Import a profile"), L(".icp or .icpx file"), icon = Icons.Filled.Add, group = L("Share / transfer"),
+            onA = { importer.launch(InAppFilePicker.buildIntent(context, InAppFilePicker.ICP, L("Select controls profile"))) }),
+        MenuEntry("import-system", L("Pick via system…"), icon = Icons.Filled.FolderOpen, group = L("Share / transfer"),
+            onA = { systemImporter.launch(arrayOf("*/*")) }),
+        MenuEntry("community", L("Download community profiles"), L("The online list"), icon = Icons.Filled.CloudDownload, group = L("Share / transfer"),
+            onA = {
+                communityOpen = true
+                if (community == null && !communityLoading) {
+                    communityLoading = true
+                    CommunityProfiles.load { sections ->
+                        (context as? Activity)?.runOnUiThread {
+                            communityLoading = false
+                            if (sections != null) community = sections
+                            else { communityOpen = false; toast(context, L("Could not load the list")) }
+                        }
+                    }
+                }
+            }),
+    )
+
+    // ── Controller: the controller test (no profile needed, as in Classic), then the selected profile's bindings ──
+    val controllerTab = buildList {
+        if (sel == null) {
+            add(MenuEntry("test", L("Test and bind controllers"), L("Remap buttons and check every input"), icon = Icons.Filled.SportsEsports, onA = { testOpen = true }))
+            add(MenuEntry("noprof", L("No profile yet"), L("Make one to bind controllers (On-screen tab)."), icon = Icons.Filled.Add, onA = { creating = true }))
+            return@buildList
+        }
+        add(MenuEntry("prof", L("Profile: %1\$s", sel.name), L("The bindings below belong to this profile"), icon = Icons.Filled.Gamepad,
+            actions = profiles.map { p -> MenuAction(p.name, { selId = p.id }) }))
+        add(MenuEntry("test", L("Test and bind controllers"), L("Remap buttons and check every input"), icon = Icons.Filled.SportsEsports, onA = { testOpen = true }))
+        add(MenuEntry("default", L("Default / Any controller"), L("%1\$s bindings · new controllers inherit these", defaultBinds), icon = Icons.Filled.SportsEsports,
+            group = L("Controllers"), onA = { bindings(sel) }))
+        controllers.forEach { c ->
+            val dev = if (c.isConnected) android.view.InputDevice.getDevice(c.deviceId) else null
+            val battery = runCatching {
+                if (dev != null && android.os.Build.VERSION.SDK_INT >= 29) dev.batteryState.takeIf { it.isPresent }?.capacity?.takeIf { it >= 0f }?.let { Math.round(it * 100f) } else null
+            }.getOrNull()
+            val vib = runCatching { dev?.vibrator?.takeIf { it.hasVibrator() } }.getOrNull()
+            add(
+                MenuEntry(
+                    key = "c${c.id}", title = c.name ?: c.id, group = L("Controllers"),
+                    subtitle = listOfNotNull(L("%1\$s bindings", c.controllerBindingCount), if (c.isConnected) L("Connected") else L("Not connected"), battery?.let { L("Battery %1\$s%%", it) }).joinToString(" · "),
+                    current = c.isConnected,
+                    icon = Icons.Filled.SportsEsports,
+                    onA = { bindings(sel, c.id) },
+                    actions = buildList {
+                        add(MenuAction(L("Edit its bindings"), { bindings(sel, c.id) }))
+                        add(MenuAction(L("Copy bindings from Default / Any controller"), { copyBindings(ControlsProfile.DEFAULT_CONTROLLER_ID, c) }))
+                        controllers.filter { it.id != c.id && it.controllerBindingCount > 0 }.forEach { o ->
+                            add(MenuAction(L("Copy bindings from %1\$s", o.name), { copyBindings(o.id, c) }))
+                        }
+                        if (vib != null) add(MenuAction(L("Test rumble"), {
+                            runCatching { vib.vibrate(android.os.VibrationEffect.createOneShot(250, android.os.VibrationEffect.DEFAULT_AMPLITUDE)) }
+                        }))
+                        if (c.controllerBindingCount > 0) add(MenuAction(L("Remove its bindings"), { sel.removeController(c); sel.save(); tick++ }, danger = true, confirm = L("Remove the bindings of %1\$s?", c.name)))
+                    },
+                ),
+            )
+        }
+    }
+
+    SimpleMenuPage(
+        overline = L("Manage"),
+        title = L("Controls"),
+        sections = listOf(
+            MenuSection("onscreen", L("On-screen"), Icons.Filled.TouchApp, onScreen, empty = L("No profiles yet."), primary = MenuAction(L("New profile"), { creating = true })),
+            MenuSection("controller", L("Controller"), Icons.Filled.SportsEsports, controllerTab),
+            MenuSection("assign", L("Assign"), Icons.Filled.People, extra.assign),
+            MenuSection("device", L("Device"), Icons.Filled.Build, extra.device),
+        ),
+        onBack = onBack,
+    )
+    extra.dialogs()
+    if (creating) LabTextEntryDialog(L("New profile"), L("Profile %1\$s", profiles.size + 1), L("OK"), onDismiss = { creating = false }) { name -> creating = false; manager.createProfile(name)?.let { selId = it.id }; tick++ }
+    renaming?.let { p -> LabTextEntryDialog(L("Rename"), p.name, L("OK"), onDismiss = { renaming = null }) { name -> renaming = null; p.name = name; p.save(); tick++ } }
+    if (communityOpen) LabCommunityProfilesDialog(sections = community, manager = manager, onDismiss = { communityOpen = false }, onImported = { tick++ })
+    if (testOpen) {
+        SettingsControllerTestDialog(
+            onDismiss = { testOpen = false; tick++ },
+            profile = sel,
+            allProfiles = profiles,
+            onSelectProfile = { p -> selId = p.id },
+            onCreateProfile = { name -> manager.createProfile(name); tick++ },
+            onRenameProfile = { sel?.let { renaming = it } },
+            onBindingsChanged = { tick++ },
+            // As Classic: the first connected controller's bindings, else Default / Any controller.
+            onOpenAllBindings = { sel?.let { bindings(it, ExternalController.getControllers().firstOrNull()?.id ?: ControlsProfile.DEFAULT_CONTROLLER_ID) } },
+        )
+    }
+}
