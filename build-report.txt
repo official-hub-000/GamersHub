@@ -1,6 +1,6 @@
 gradle exit: 0
--rw-r--r-- 1 runner runner 6955807 Dec  6 16:08 app/build/outputs/apk/release/app-release.apk
-sha256: a87807ecf6fc33eabfbf4b84fe55112acf228f111a90dbee7ac833b359e9c51d  app/build/outputs/apk/release/app-release.apk
+-rw-r--r-- 1 runner runner 6955807 Dec  6 16:12 app/build/outputs/apk/release/app-release.apk
+sha256: 0223e7157a44022638caf54b09ea5f9ed24274216edda379c8b6662476d9f400  app/build/outputs/apk/release/app-release.apk
 
 > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
 > Task :app:checkReleaseDuplicateClasses
@@ -8,8 +8,8 @@ sha256: a87807ecf6fc33eabfbf4b84fe55112acf228f111a90dbee7ac833b359e9c51d  app/bu
 > Task :app:mergeReleaseStartupProfile
 > Task :app:compileReleaseKotlin
 > Task :app:compileReleaseJavaWithJavac NO-SOURCE
-> Task :app:mergeExtDexRelease
 > Task :app:generateReleaseLintVitalReportModel
+> Task :app:mergeExtDexRelease
 > Task :app:dexBuilderRelease
 > Task :app:mergeDexRelease
 > Task :app:mergeReleaseArtProfile
@@ -38,7 +38,7 @@ PackagingOptions.jniLibs.useLegacyPackaging should be set to true because androi
 > Task :app:lintVitalReportRelease
 > Task :app:lintVitalRelease
 > Task :app:assembleRelease
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1796573172798.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1796573456746.json
 
-BUILD SUCCESSFUL in 2m 24s
+BUILD SUCCESSFUL in 2m 12s
 45 actionable tasks: 45 executed
