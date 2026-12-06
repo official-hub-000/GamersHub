@@ -1,0 +1,91 @@
+name: app
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Verify the bundled shim
+        run: |
+          f=app/src/main/assets/fg/libGameScopeVK.so
+          ls -l "$f"
+          python3 - "$f" <<'PY'
+          import sys
+          d = open(sys.argv[1], 'rb').read(20)
+          assert d[:4] == b'\x7fELF', 'not an ELF'
+          assert d[4] == 2, 'not 64-bit'
+          machine = d[18] | (d[19] << 8)
+          assert machine == 183, f'not AArch64 (machine={machine})'
+          print('shim: ELF64 AArch64 OK')
+          PY
+
+      - name: Build
+        id: build
+        run: |
+          # set +e and capture: `$?` after a redirect is the redirect's status, and an earlier
+          # version of this workflow reported success with a failed compiler because of it.
+          set +e
+          gradle :app:assembleRelease --no-daemon --console=plain --stacktrace > build.log 2>&1
+          status=$?
+          echo "exit=$status" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Show result
+        if: always()
+        run: |
+          echo "gradle exit: ${{ steps.build.outputs.exit }}"
+          grep -E "^e: |^error:" build.log | head -40 || echo "(no compiler errors)"
+          tail -40 build.log || true
+
+      - name: Publish report
+        if: always()
+        run: |
+          {
+            echo "gradle exit: ${{ steps.build.outputs.exit }}"
+            find app/build/outputs -name '*.apk' -exec ls -l {} \; || true
+            echo "sha256: $(find app/build/outputs -name '*.apk' -exec sha256sum {} \; || true)"
+            echo
+            grep -nE "^(e:|error:|FAILURE)" -A 5 build.log | head -100 || echo "(none)"
+            tail -40 build.log
+          } > build-report.txt
+          git config user.name ci
+          git config user.email ci@localhost
+          git add build-report.txt
+          git commit -q -m "build report [skip ci]" || exit 0
+          git push || true
+
+      - name: Upload APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
+
+      - name: Fail if no APK
+        if: always()
+        run: |
+          if [ "${{ steps.build.outputs.exit }}" != "0" ]; then
+            echo "::error::gradle exited ${{ steps.build.outputs.exit }}"; exit 1
+          fi
+          find app/build/outputs/apk -name '*.apk' | grep -q . || {
+            echo "::error::no APK produced"; exit 1; }
