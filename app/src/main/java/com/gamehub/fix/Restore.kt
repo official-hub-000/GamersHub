@@ -207,9 +207,9 @@ object Restore {
 
         append("# ---- 4. clear remaining game-mode state ----\n")
         append("for p in com.gsfg com.gamershub; do\n")
-        append("  cmd game mode standard $p 2>/dev/null\n")
-        append("  cmd game set --fps 0 --downscale 1.0 $p 2>/dev/null\n")
-        append("  device_config delete game_overlay $p 2>/dev/null\n")
+        append("  cmd game mode standard \$p 2>/dev/null\n")
+        append("  cmd game set --fps 0 --downscale 1.0 \$p 2>/dev/null\n")
+        append("  device_config delete game_overlay \$p 2>/dev/null\n")
         append("done\n\n")
 
         append("# ---- 5. what is still set, for the record ----\n")
