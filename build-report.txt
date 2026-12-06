@@ -1,44 +1,64 @@
-gradle exit: 0
--rw-r--r-- 1 runner runner 6952083 Dec  6 15:50 app/build/outputs/apk/release/app-release.apk
-sha256: 40904e8688ec8493c4b945ab2403836ebb58394c6d707bf7e54fc740104ff62b  app/build/outputs/apk/release/app-release.apk
+gradle exit: 1
+sha256: 
 
-> Task :app:mergeReleaseNativeLibs NO-SOURCE
-> Task :app:stripReleaseDebugSymbols NO-SOURCE
-> Task :app:extractReleaseNativeSymbolTables NO-SOURCE
-> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
-> Task :app:checkReleaseDuplicateClasses
-> Task :app:desugarReleaseFileDependencies
-> Task :app:mergeReleaseStartupProfile
-> Task :app:compileReleaseKotlin
-> Task :app:compileReleaseJavaWithJavac NO-SOURCE
-> Task :app:generateReleaseLintVitalReportModel
-> Task :app:mergeExtDexRelease
-> Task :app:dexBuilderRelease
-> Task :app:mergeDexRelease
-> Task :app:mergeReleaseArtProfile
-> Task :app:mergeReleaseGlobalSynthetics
-> Task :app:compileReleaseArtProfile
-> Task :app:mergeReleaseShaders
-> Task :app:compileReleaseShaders NO-SOURCE
-> Task :app:generateReleaseAssets UP-TO-DATE
-> Task :app:mergeReleaseAssets
-> Task :app:compressReleaseAssets
-> Task :app:extractReleaseVersionControlInfo
-> Task :app:processReleaseJavaRes
-> Task :app:mergeReleaseJavaResource
-> Task :app:optimizeReleaseResources
-> Task :app:collectReleaseDependencies
-> Task :app:sdkReleaseDependencyData
-> Task :app:validateSigningRelease
-> Task :app:writeReleaseAppMetadata
-> Task :app:writeReleaseSigningConfigVersions
-> Task :app:packageRelease
-> Task :app:createReleaseApkListingFileRedirect
-> Task :app:lintVitalAnalyzeRelease
-> Task :app:lintVitalReportRelease
-> Task :app:lintVitalRelease
-> Task :app:assembleRelease
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1796572116183.json
+47:e: file:///home/runner/work/GamersHub/GamersHub/app/src/main/java/com/gamehub/fg/Launcher.kt:93:36 Unresolved reference 'frame'.
+48:e: file:///home/runner/work/GamersHub/GamersHub/app/src/main/java/com/gamehub/fg/Launcher.kt:93:36 Unsupported [literal prefixes and suffixes].
+49:e: file:///home/runner/work/GamersHub/GamersHub/app/src/main/java/com/gamehub/fg/Launcher.kt:93:42 Unresolved reference 'gen'.
+50:e: file:///home/runner/work/GamersHub/GamersHub/app/src/main/java/com/gamehub/fg/Launcher.kt:93:58 Unresolved reference 'set'.
+51:e: file:///home/runner/work/GamersHub/GamersHub/app/src/main/java/com/gamehub/fg/Launcher.kt:93:62 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+52:e: file:///home/runner/work/GamersHub/GamersHub/app/src/main/java/com/gamehub/fg/VulkanProbe.kt:30:19 Unresolved reference 'version'.
+53:e: file:///home/runner/work/GamersHub/GamersHub/app/src/main/java/com/gamehub/fg/VulkanProbe.kt:32:16 Return type mismatch: expected 'kotlin.Pair<kotlin.Int, kotlin.Int>?', actual 'kotlin.Pair<java.math.BigInteger, java.math.BigInteger!>'.
+54:e: file:///home/runner/work/GamersHub/GamersHub/app/src/main/java/com/gamehub/fg/VulkanProbe.kt:32:42 'infix' modifier is required on 'FirNamedFunctionSymbol java/math/BigInteger.and'.
+55:e: file:///home/runner/work/GamersHub/GamersHub/app/src/main/java/com/gamehub/fg/VulkanProbe.kt:32:46 Argument type mismatch: actual type is 'kotlin.Int', but 'java.math.BigInteger!' was expected.
+56:e: file:///home/runner/work/GamersHub/GamersHub/app/src/main/java/com/gamehub/fg/VulkanProbe.kt:36:84 Unresolved reference 'version'.
+57:e: file:///home/runner/work/GamersHub/GamersHub/app/src/main/java/com/gamehub/fg/VulkanProbe.kt:38:69 Unresolved reference 'FeatureInfo'.
+58-
+59-> Task :app:mergeExtDexRelease
+60-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1796572563699.json
+61-
+62:FAILURE: Build failed with an exception.
+63-
+64-* What went wrong:
+65-Execution failed for task ':app:compileReleaseKotlin'.
+66-> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+67-   > Compilation error. See log for more details
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.lambda$run$0(DefaultBuildController.java:198)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:198)
+	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
+	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
+Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilation error. See log for more details
+	at org.jetbrains.kotlin.gradle.tasks.TasksUtilsKt.throwExceptionIfCompilationFailed(tasksUtils.kt:21)
+	at org.jetbrains.kotlin.compilerRunner.GradleKotlinCompilerWork.run(GradleKotlinCompilerWork.kt:119)
+	at org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction.execute(GradleCompilerRunnerWithWorkers.kt:76)
+	at org.gradle.workers.internal.DefaultWorkerServer.execute(DefaultWorkerServer.java:63)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:66)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:62)
+	at org.gradle.internal.classloader.ClassLoaderUtils.executeInClassloader(ClassLoaderUtils.java:100)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1.lambda$execute$0(NoIsolationWorkerFactory.java:62)
+	at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:44)
+	at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:41)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:209)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:204)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:166)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
+	at org.gradle.workers.internal.AbstractWorker.executeWrappedInBuildOperation(AbstractWorker.java:41)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1.execute(NoIsolationWorkerFactory.java:59)
+	at org.gradle.workers.internal.DefaultWorkerExecutor.lambda$submitWork$0(DefaultWorkerExecutor.java:174)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runExecution(DefaultConditionalExecutionQueue.java:195)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.access$700(DefaultConditionalExecutionQueue.java:128)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner$1.run(DefaultConditionalExecutionQueue.java:170)
+	at org.gradle.internal.Factories$1.create(Factories.java:31)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:267)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:131)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:136)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runBatch(DefaultConditionalExecutionQueue.java:165)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.run(DefaultConditionalExecutionQueue.java:134)
+	... 2 more
 
-BUILD SUCCESSFUL in 1m 56s
-45 actionable tasks: 45 executed
+
+BUILD FAILED in 1m 52s
+22 actionable tasks: 22 executed
