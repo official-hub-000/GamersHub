@@ -1,21 +1,20 @@
 gradle exit: 1
 sha256: 
 
-42:e: file:///home/runner/work/GamersHub/GamersHub/app/src/main/java/com/gamehub/fg/MainActivity.kt:136:13 Unresolved reference 'textIsSelectable'.
+42:e: file:///home/runner/work/GamersHub/GamersHub/app/src/main/java/com/gamehub/fg/MainActivity.kt:136:13 'val' cannot be reassigned.
 43-
-44-> Task :app:compileReleaseKotlin FAILED
-45-> Task :app:mergeExtDexRelease
-46-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1796570924817.json
-47-
-48:FAILURE: Build failed with an exception.
-49-
-50-* What went wrong:
-51-Execution failed for task ':app:compileReleaseKotlin'.
-52-> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
-53-   > Compilation error. See log for more details
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
-	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:459)
-	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:376)
+44-> Task :app:mergeExtDexRelease
+45-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1796571197084.json
+46-
+47:FAILURE: Build failed with an exception.
+48-
+49-* What went wrong:
+50-Execution failed for task ':app:compileReleaseKotlin'.
+51-> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+52-   > Compilation error. See log for more details
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.lambda$run$0(DefaultBuildController.java:198)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:198)
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
 Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilation error. See log for more details
@@ -51,5 +50,5 @@ Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilat
 	... 2 more
 
 
-BUILD FAILED in 1m 55s
+BUILD FAILED in 1m 26s
 22 actionable tasks: 22 executed
