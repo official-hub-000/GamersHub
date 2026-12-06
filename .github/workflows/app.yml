@@ -125,12 +125,21 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tag="fg-app-$(date +%Y%m%d-%H%M%S)"
+          # One permanent tag, overwritten each build, so the download link never changes.
+          # Timestamped tags left 40 dead links in the release list.
+          tag=fg-app-latest
           apk=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
-          echo "publishing $apk as $tag"
-          gh release create "$tag" "$apk#app-release.apk" \
-            --title "GH Frame Gen build" \
-            --notes "Automatic build. sha256: $(sha256sum "$apk" | cut -d' ' -f1)"
+          sum=$(sha256sum "$apk" | cut -d' ' -f1)
+          echo "publishing $apk ($sum)"
+          gh release view "$tag" >/dev/null 2>&1 || \
+            gh release create "$tag" --title "GH Frame Gen" --notes "see fg-app-latest notes"
+          gh release upload "$tag" "$apk#app-release.apk" --clobber
+          gh release edit "$tag" --latest \
+            --title "GH Frame Gen — latest build" \
+            --notes "$(cat .github/release-notes.md)
+
+          Built from commit ${GITHUB_SHA:0:7}.
+          sha256 $sum · $(stat -c%s "$apk") bytes"
 
       - name: Upload APK artifact
         id: artifact
