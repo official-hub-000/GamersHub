@@ -1,6 +1,6 @@
 gradle exit: 0
--rw-r--r-- 1 runner runner 6952083 Dec  6 15:39 app/build/outputs/apk/release/app-release.apk
-sha256: a8a56f81b4b4c759e87a65cbc6470e8912e2fa35a28d9160f8937a8b52a5b1ca  app/build/outputs/apk/release/app-release.apk
+-rw-r--r-- 1 runner runner 6952083 Dec  6 15:45 app/build/outputs/apk/release/app-release.apk
+sha256: 1f144c318f02fc7a045269aa1b4c2d5961d7799659d54e8978248d5009d0a129  app/build/outputs/apk/release/app-release.apk
 
 > Task :app:mergeReleaseNativeLibs NO-SOURCE
 > Task :app:stripReleaseDebugSymbols NO-SOURCE
@@ -10,9 +10,9 @@ sha256: a8a56f81b4b4c759e87a65cbc6470e8912e2fa35a28d9160f8937a8b52a5b1ca  app/bu
 > Task :app:desugarReleaseFileDependencies
 > Task :app:mergeReleaseStartupProfile
 > Task :app:compileReleaseKotlin
+> Task :app:mergeExtDexRelease
 > Task :app:compileReleaseJavaWithJavac NO-SOURCE
 > Task :app:generateReleaseLintVitalReportModel
-> Task :app:mergeExtDexRelease
 > Task :app:dexBuilderRelease
 > Task :app:mergeDexRelease
 > Task :app:mergeReleaseArtProfile
@@ -38,7 +38,7 @@ sha256: a8a56f81b4b4c759e87a65cbc6470e8912e2fa35a28d9160f8937a8b52a5b1ca  app/bu
 > Task :app:lintVitalReportRelease
 > Task :app:lintVitalRelease
 > Task :app:assembleRelease
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1796571475084.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1796571763535.json
 
-BUILD SUCCESSFUL in 2m 16s
+BUILD SUCCESSFUL in 2m 41s
 45 actionable tasks: 45 executed
