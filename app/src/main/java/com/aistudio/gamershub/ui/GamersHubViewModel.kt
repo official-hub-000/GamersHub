@@ -936,20 +936,8 @@ class GamersHubViewModel(application: Application) : AndroidViewModel(applicatio
                 graphicsQualityTier = "Max Ultra"
             )
         }
-        val currentProfile = _gsfgProfile.value
-        GsfgEngine.applyWindowBoostSettings(activity, currentProfile, _graphicsEnhancement.value.hdrEnabled)
-        viewModelScope.launch {
-            val res = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                GsfgEngine.performBoostAndPrepare(ctx, activity, currentProfile)
-            }
-            _gsfgSnapshot.value = res.snapshot
-            _lastBoostSummary.value = if (res.rootApplied) {
-                "Max Ultra + GSFG ${currentProfile.multiplier}x Active (${res.appliedRefreshHz.toInt()} Hz • Root)"
-            } else {
-                "Max Ultra + GSFG ${currentProfile.multiplier}x Ready (${res.appliedRefreshHz.toInt()} Hz)"
-            }
-            postMessage("Max Graphics & ${currentProfile.multiplier}x AI Frame Gen enabled (${res.appliedRefreshHz.toInt()} Hz)")
-        }
+        _lastBoostSummary.value = "Profile saved; frame generation is not connected to Android games"
+        postMessage("Profile saved. Android game frame generation is not available yet.")
     }
 
     fun copyGsfgEnvToClipboard() {
@@ -967,69 +955,28 @@ class GamersHubViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun boostAndLaunchApp(activity: Activity?, app: InstalledGameApp) {
-        if (_boostOverlay.value.active) return
-        viewModelScope.launch {
-            val base = GsfgEngine.loadProfile(ctx, app.packageName, app.label)
-            val updated = base.copy(
-                lastPlayedAt = System.currentTimeMillis(),
-                boostCount = base.boostCount + 1
+        val launchIntent = ctx.packageManager.getLaunchIntentForPackage(app.packageName)
+        if (launchIntent == null) {
+            postMessage("Unable to launch ${app.label}: no launcher activity found")
+            return
+        }
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        runCatching {
+            if (activity != null && !activity.isFinishing && !activity.isDestroyed) {
+                activity.startActivity(launchIntent)
+            } else {
+                ctx.startActivity(launchIntent)
+            }
+        }.onSuccess {
+            val profile = GsfgEngine.loadProfile(ctx, app.packageName, app.label).copy(
+                lastPlayedAt = System.currentTimeMillis()
             )
-            _gsfgProfile.value = updated
-            GsfgEngine.saveProfile(ctx, updated)
+            _gsfgProfile.value = profile
+            GsfgEngine.saveProfile(ctx, profile)
             _savedGameProfiles.value = GsfgEngine.loadAllSavedProfiles(ctx)
-            GsfgEngine.applyWindowBoostSettings(activity, updated, _graphicsEnhancement.value.hdrEnabled)
-
-            _boostOverlay.value = BoostOverlayState(
-                active = true,
-                appName = app.label,
-                progress = 0.30f,
-                stageLabel = "Freeing memory & setting ${updated.graphicsQualityTier}..."
-            )
-            delay(220)
-
-            _boostOverlay.value = BoostOverlayState(
-                active = true,
-                appName = app.label,
-                progress = 0.70f,
-                stageLabel = if (updated.enabled) "Engaging GSFG 1.1 (${updated.multiplier}x AI Frame Gen)..." else "Locking ${updated.preferredRefreshHz.toInt()} Hz refresh..."
-            )
-            val boostRes = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                GsfgEngine.performBoostAndPrepare(ctx, activity, updated)
-            }
-            _gsfgSnapshot.value = boostRes.snapshot
-            _boostOverlay.value = BoostOverlayState(
-                active = true,
-                appName = app.label,
-                progress = 1.0f,
-                stageLabel = "Launching ${app.label}..."
-            )
-            delay(180)
-            _boostOverlay.value = BoostOverlayState()
-
-            _lastBoostSummary.value = if (boostRes.rootApplied) {
-                "${app.label} boosted (${boostRes.appliedRefreshHz.toInt()} Hz • Root)"
-            } else {
-                "${app.label} boosted (${updated.graphicsQualityTier} • ${boostRes.appliedRefreshHz.toInt()} Hz)"
-            }
-
-            val launchIntent = ctx.packageManager.getLaunchIntentForPackage(app.packageName)
-            postBoostStatusNotification(
-                appName = app.label,
-                hz = boostRes.appliedRefreshHz.toInt(),
-                freeMb = boostRes.freedOrAvailableMb,
-                profile = updated
-            )
-            if (launchIntent != null) {
-                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-                runCatching {
-                    if (activity != null) activity.startActivity(launchIntent)
-                    else ctx.startActivity(launchIntent)
-                }.onFailure { err ->
-                    postMessage("Unable to launch ${app.label}: ${err.message}")
-                }
-            } else {
-                postMessage("Boosted ${app.label} (${boostRes.freedOrAvailableMb} MB RAM free)")
-            }
+            _lastBoostSummary.value = "Launched ${app.label}; frame generation is not connected to Android games"
+        }.onFailure { err ->
+            postMessage("Unable to launch ${app.label}: ${err.message}")
         }
     }
 

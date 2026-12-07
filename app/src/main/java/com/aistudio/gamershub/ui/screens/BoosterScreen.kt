@@ -157,7 +157,7 @@ fun BoosterScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         PillBadge(
-                            text = if (profile.enabled) "GSFG 1.1 • ${profile.multiplier}X ACTIVE" else "GSFG 1.1 • STANDBY",
+                            text = if (profile.enabled) "GSFG • PROFILE ONLY" else "GSFG • OFF",
                             color = if (profile.enabled) HudNeonGreen else EmberOrange
                         )
                         PillBadge(
@@ -196,7 +196,7 @@ fun BoosterScreen(
                         ) {
                             Icon(Icons.Filled.RocketLaunch, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Max Graphics & ${profile.multiplier}x FPS", fontWeight = FontWeight.Bold)
+                            Text("Save max profile", fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = onOpenPerformanceSidebar,
@@ -221,7 +221,16 @@ fun BoosterScreen(
             }
         }
 
-        // ── Live Hardware OpenGL ES 3.0 Shader & 2x–4x FPS Showcase ──────────
+        item {
+            Text(
+                text = "Profiles and the animation below are previews only. GSFG and graphics settings are not connected to other Android games.",
+                modifier = Modifier.widthIn(max = 960.dp).padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
+        // In-app graphics demonstration; it does not process frames from other apps.
         item {
             GsfgGlShowcase(
                 gsfgEnabled = profile.enabled,
@@ -400,7 +409,7 @@ fun BoosterScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.SportsEsports, contentDescription = null, tint = EmberOrange)
                             Spacer(Modifier.width(8.dp))
-                            Text("Boost & Launch (${filteredApps.size})", style = MaterialTheme.typography.titleMedium)
+                            Text("Launch apps (${filteredApps.size})", style = MaterialTheme.typography.titleMedium)
                         }
                         IconButton(onClick = onRefreshApps, modifier = Modifier.testTag("refresh_games_list")) {
                             Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.cd_refresh))
@@ -477,7 +486,7 @@ fun BoosterScreen(
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Boost")
+                        Text("Launch")
                     }
                 }
             }
