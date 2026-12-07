@@ -93,7 +93,9 @@ fun BoosterScreen(
     savedProfiles: Map<String, GsfgProfile>,
     includeAllApps: Boolean,
     onMaxOutGsfg: () -> Unit,
-    onApplyShizukuGameMode: () -> Unit,
+    gameModeStatus: String,
+    gameModeBusy: Boolean,
+    onApplyShizukuGameMode: (Boolean) -> Unit,
     onApplyPreset: (FrameGenPreset) -> Unit,
     onUpdateProfile: ((GsfgProfile) -> GsfgProfile) -> Unit,
     onSelectApp: (String, String) -> Unit,
@@ -237,9 +239,15 @@ fun BoosterScreen(
                     Text("Android Game Mode via Shizuku", style = MaterialTheme.typography.titleMedium)
                     Text("Select a game below, start Shizuku, then request performance mode. Device and game support varies; this does not enable frame generation.", style = MaterialTheme.typography.bodySmall)
                     Text("Selected: ${profile.appName}", style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = onApplyShizukuGameMode, enabled = profile.packageName != GsfgProfile.GLOBAL_PACKAGE) {
-                        Text("Request performance mode")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { onApplyShizukuGameMode(true) }, enabled = !gameModeBusy && profile.packageName != GsfgProfile.GLOBAL_PACKAGE) {
+                            Text("Performance")
+                        }
+                        OutlinedButton(onClick = { onApplyShizukuGameMode(false) }, enabled = !gameModeBusy && profile.packageName != GsfgProfile.GLOBAL_PACKAGE) {
+                            Text("Standard")
+                        }
                     }
+                    if (gameModeStatus.isNotEmpty()) Text(gameModeStatus, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

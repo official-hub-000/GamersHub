@@ -4,11 +4,12 @@ import java.util.concurrent.TimeUnit
 
 /** Runs only through Shizuku's user-service process, under its shell or root identity. */
 class GameModeService : IGameModeService.Stub() {
-    override fun setPerformanceMode(packageName: String): String {
+    override fun setGameMode(packageName: String, performance: Boolean): String {
         require(packageName.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))) {
             "Invalid package name"
         }
-        val process = ProcessBuilder("/system/bin/cmd", "game", "mode", "performance", packageName)
+        val mode = if (performance) "performance" else "standard"
+        val process = ProcessBuilder("/system/bin/cmd", "game", "mode", mode, packageName)
             .redirectErrorStream(true)
             .start()
         if (!process.waitFor(15, TimeUnit.SECONDS)) {
@@ -17,7 +18,7 @@ class GameModeService : IGameModeService.Stub() {
         }
         val output = process.inputStream.bufferedReader().use { it.readText() }.trim().take(500)
         return if (process.exitValue() == 0) {
-            "Android accepted the performance mode request for $packageName. Effect depends on the device and game."
+            "Android accepted the $mode mode request for $packageName. Effects depend on the device and game."
         } else {
             "Game Mode failed (${process.exitValue()}): ${output.ifEmpty { "no details" }}"
         }

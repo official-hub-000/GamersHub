@@ -20,7 +20,7 @@ import kotlin.coroutines.resumeWithException
 object ShizukuGameMode {
     private const val REQUEST_CODE = 4812
 
-    suspend fun applyPerformanceMode(context: Context, packageName: String): String {
+    suspend fun applyGameMode(context: Context, packageName: String, performance: Boolean): String {
         require(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { "Android Game Mode requires Android 12 or newer" }
         require(packageName.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))) { "Select an installed game first" }
         check(Shizuku.pingBinder()) { "Start Shizuku first, then try again" }
@@ -35,7 +35,7 @@ object ShizukuGameMode {
             .daemon(false)
             .processNameSuffix("gamemode")
             .tag("gamemode")
-            .version(1)
+            .version(2)
         var connection: ServiceConnection? = null
         try {
             val service = withTimeout(20_000) {
@@ -59,7 +59,7 @@ object ShizukuGameMode {
                     }
                 }
             }
-            return withContext(Dispatchers.IO) { service.setPerformanceMode(packageName) }
+            return withContext(Dispatchers.IO) { service.setGameMode(packageName, performance) }
         } finally {
             connection?.let { runCatching { Shizuku.unbindUserService(args, it, true) } }
         }

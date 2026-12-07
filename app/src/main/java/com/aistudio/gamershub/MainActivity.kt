@@ -158,6 +158,8 @@ fun GamersHubApp(vm: GamersHubViewModel = viewModel()) {
     val includeAllApps by vm.includeAllApps.collectAsStateWithLifecycle()
     val lastBoostSummary by vm.lastBoostSummary.collectAsStateWithLifecycle()
     val privilegeStatus by vm.privilegeStatus.collectAsStateWithLifecycle()
+    val gameModeStatus by vm.gameModeStatus.collectAsStateWithLifecycle()
+    val gameModeBusy by vm.gameModeBusy.collectAsStateWithLifecycle()
     val boostOverlay by vm.boostOverlay.collectAsStateWithLifecycle()
     val graphicsEnhancement by vm.graphicsEnhancement.collectAsStateWithLifecycle()
     val hudDetailedConfig by vm.hudDetailedConfig.collectAsStateWithLifecycle()
@@ -362,7 +364,9 @@ fun GamersHubApp(vm: GamersHubViewModel = viewModel()) {
                                 savedProfiles = savedGameProfiles,
                                 includeAllApps = includeAllApps,
                                 onMaxOutGsfg = { vm.maxOutGsfg(activity) },
-                                onApplyShizukuGameMode = vm::applyShizukuPerformanceMode,
+                                gameModeStatus = gameModeStatus,
+                                gameModeBusy = gameModeBusy,
+                                onApplyShizukuGameMode = vm::applyShizukuGameMode,
                                 onApplyPreset = { preset -> vm.applyGsfgPreset(activity, preset) },
                                 onUpdateProfile = { transform -> vm.updateGsfgProfile(activity, transform) },
                                 onSelectApp = vm::selectGsfgApp,

@@ -955,23 +955,32 @@ class GamersHubViewModel(application: Application) : AndroidViewModel(applicatio
         postMessage("Copied ADB Game Mode command")
     }
 
-    fun applyShizukuPerformanceMode() {
+    private val _gameModeStatus = MutableStateFlow("")
+    val gameModeStatus: StateFlow<String> = _gameModeStatus.asStateFlow()
+    private val _gameModeBusy = MutableStateFlow(false)
+    val gameModeBusy: StateFlow<Boolean> = _gameModeBusy.asStateFlow()
+
+    fun applyShizukuGameMode(performance: Boolean) {
+        if (_gameModeBusy.value) return
         val selected = _gsfgProfile.value
         if (selected.packageName == GsfgProfile.GLOBAL_PACKAGE ||
             _allLaunchableApps.value.none { it.packageName == selected.packageName }) {
-            postMessage("Select an installed game first")
+            _gameModeStatus.value = "Select an installed game first"
             return
         }
+        _gameModeBusy.value = true
         viewModelScope.launch {
             try {
-                postMessage("Requesting Android performance mode for ${selected.appName}...")
-                val result = ShizukuGameMode.applyPerformanceMode(ctx, selected.packageName)
-                _lastBoostSummary.value = result
-                postMessage(result)
+                _gameModeStatus.value = "Requesting ${if (performance) "performance" else "standard"} mode for ${selected.appName}..."
+                _gameModeStatus.value = ShizukuGameMode.applyGameMode(ctx, selected.packageName, performance)
+            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                _gameModeStatus.value = "Shizuku request timed out. Check that Shizuku is running and permission is granted."
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                postMessage("Shizuku: ${e.message ?: "request failed"}")
+                _gameModeStatus.value = "Shizuku: ${e.message ?: "request failed"}"
+            } finally {
+                _gameModeBusy.value = false
             }
         }
     }
