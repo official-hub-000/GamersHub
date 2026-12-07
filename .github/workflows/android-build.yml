@@ -30,7 +30,7 @@ jobs:
             python3 - <<'PY'
           from pathlib import Path
           for line in Path('/tmp/gamershub-build.log').read_text(errors='replace').splitlines():
-              if line.startswith(('e: ', 'e: file:', '* What went wrong:', '> ')) or ' error:' in line:
+              if ('error' in line.lower() or 'aidl' in line.lower() or 'failed' in line.lower()) and not line.startswith('> Task'):
                   print('::error::' + line.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
           PY
             exit 1
