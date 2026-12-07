@@ -23,7 +23,18 @@ jobs:
         run: "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager 'platforms;android-36'"
       - uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK
-        run: ./gradlew :app:assembleDebug
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug 2>&1 | tee /tmp/gamershub-build.log || {
+            python3 - <<'PY'
+          from pathlib import Path
+          for line in Path('/tmp/gamershub-build.log').read_text(errors='replace').splitlines():
+              if line.startswith(('e: ', 'e: file:', '* What went wrong:', '> ')) or ' error:' in line:
+                  print('::error::' + line.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
+          PY
+            exit 1
+          }
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:

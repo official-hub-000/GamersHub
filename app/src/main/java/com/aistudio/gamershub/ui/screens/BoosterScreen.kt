@@ -93,6 +93,7 @@ fun BoosterScreen(
     savedProfiles: Map<String, GsfgProfile>,
     includeAllApps: Boolean,
     onMaxOutGsfg: () -> Unit,
+    onApplyShizukuGameMode: () -> Unit,
     onApplyPreset: (FrameGenPreset) -> Unit,
     onUpdateProfile: ((GsfgProfile) -> GsfgProfile) -> Unit,
     onSelectApp: (String, String) -> Unit,
@@ -228,6 +229,19 @@ fun BoosterScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error
             )
+        }
+
+        item {
+            HubCard(modifier = Modifier.widthIn(max = 960.dp)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Android Game Mode via Shizuku", style = MaterialTheme.typography.titleMedium)
+                    Text("Select a game below, start Shizuku, then request performance mode. Device and game support varies; this does not enable frame generation.", style = MaterialTheme.typography.bodySmall)
+                    Text("Selected: ${profile.appName}", style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = onApplyShizukuGameMode, enabled = profile.packageName != GsfgProfile.GLOBAL_PACKAGE) {
+                        Text("Request performance mode")
+                    }
+                }
+            }
         }
 
         // In-app graphics demonstration; it does not process frames from other apps.

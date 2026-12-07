@@ -362,6 +362,7 @@ fun GamersHubApp(vm: GamersHubViewModel = viewModel()) {
                                 savedProfiles = savedGameProfiles,
                                 includeAllApps = includeAllApps,
                                 onMaxOutGsfg = { vm.maxOutGsfg(activity) },
+                                onApplyShizukuGameMode = vm::applyShizukuPerformanceMode,
                                 onApplyPreset = { preset -> vm.applyGsfgPreset(activity, preset) },
                                 onUpdateProfile = { transform -> vm.updateGsfgProfile(activity, transform) },
                                 onSelectApp = vm::selectGsfgApp,

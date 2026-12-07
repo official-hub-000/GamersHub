@@ -31,6 +31,7 @@ import com.aistudio.gamershub.data.local.GsfgProfile
 import com.aistudio.gamershub.data.local.InstalledGameApp
 import com.aistudio.gamershub.data.local.PrefsStore
 import com.aistudio.gamershub.data.local.PrivilegeStatus
+import com.aistudio.gamershub.data.local.ShizukuGameMode
 import com.aistudio.gamershub.data.local.RealFrameMonitor
 import com.aistudio.gamershub.data.local.TelemetryReader
 import com.aistudio.gamershub.data.model.CommunityConfigItem
@@ -952,6 +953,27 @@ class GamersHubViewModel(application: Application) : AndroidViewModel(applicatio
         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         cm?.setPrimaryClip(ClipData.newPlainText("Android Game Mode ADB", adbCmd))
         postMessage("Copied ADB Game Mode command")
+    }
+
+    fun applyShizukuPerformanceMode() {
+        val selected = _gsfgProfile.value
+        if (selected.packageName == GsfgProfile.GLOBAL_PACKAGE ||
+            _allLaunchableApps.value.none { it.packageName == selected.packageName }) {
+            postMessage("Select an installed game first")
+            return
+        }
+        viewModelScope.launch {
+            try {
+                postMessage("Requesting Android performance mode for ${selected.appName}...")
+                val result = ShizukuGameMode.applyPerformanceMode(ctx, selected.packageName)
+                _lastBoostSummary.value = result
+                postMessage(result)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                postMessage("Shizuku: ${e.message ?: "request failed"}")
+            }
+        }
     }
 
     fun boostAndLaunchApp(activity: Activity?, app: InstalledGameApp) {
