@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GamersHub</string>
+    <string name="nav_library">Games</string>
+    <string name="nav_booster">AI Boost</string>
+    <string name="nav_components">Drivers</string>
+    <string name="nav_configs">Community</string>
+    <string name="nav_tools">Settings</string>
+    <string name="downloads_title">Download Manager</string>
+    <string name="free_games_title">Free Games This Week</string>
+    <string name="free_this_week">Free Now</string>
+    <string name="free_coming_soon">Coming Next</string>
+    <string name="error_network_generic">Unable to reach remote service. Check your connection and try again.</string>
+    <string name="cd_app_hero">GamersHub cockpit header artwork</string>
+    <string name="cd_gsfg_hero">GSFG 1.1 optical flow booster artwork</string>
+    <string name="cd_empty_library">Empty library illustration</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_downloads">Open download manager</string>
+    <string name="cd_refresh">Refresh data</string>
+</resources>

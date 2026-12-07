@@ -1,0 +1,8 @@
+{
+  "name": "GamersHub",
+  "description": "GameHub-style Android game launcher and GSFG 1.1 booster with GameScopeVK 2x optical-flow configuration, per-game graphics/controls/HUD profiles, Vulkan driver management, community configs, and live hardware telemetry.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

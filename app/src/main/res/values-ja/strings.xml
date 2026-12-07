@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GamersHub</string>
+    <string name="nav_library">ゲーム</string>
+    <string name="nav_booster">GSFG 1.1</string>
+    <string name="nav_components">ドライバー</string>
+    <string name="nav_configs">コミュニティ</string>
+    <string name="nav_tools">HUD</string>
+    <string name="downloads_title">ダウンロード管理</string>
+    <string name="free_games_title">今週の無料ゲーム</string>
+    <string name="free_this_week">現在無料</string>
+    <string name="free_coming_soon">近日無料</string>
+    <string name="error_network_generic">通信に失敗しました。接続を確認して再試行してください。</string>
+    <string name="cd_app_hero">GamersHub ヘッダー画像</string>
+    <string name="cd_gsfg_hero">GSFG 1.1 オプティカルフロー画像</string>
+    <string name="cd_empty_library">空のライブラリイラスト</string>
+    <string name="cd_back">戻る</string>
+    <string name="cd_downloads">ダウンロード管理を開く</string>
+    <string name="cd_refresh">更新</string>
+</resources>
