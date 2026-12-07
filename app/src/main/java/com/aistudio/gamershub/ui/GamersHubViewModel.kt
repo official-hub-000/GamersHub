@@ -960,6 +960,25 @@ class GamersHubViewModel(application: Application) : AndroidViewModel(applicatio
     private val _gameModeBusy = MutableStateFlow(false)
     val gameModeBusy: StateFlow<Boolean> = _gameModeBusy.asStateFlow()
 
+    fun verifyShizukuPrivilege() {
+        if (_gameModeBusy.value) return
+        _gameModeBusy.value = true
+        viewModelScope.launch {
+            try {
+                _gameModeStatus.value = "Checking Shizuku permission and privilege..."
+                _gameModeStatus.value = ShizukuGameMode.verifyPrivilege()
+            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                _gameModeStatus.value = "Shizuku request timed out. Check that Shizuku is running and permission is granted."
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _gameModeStatus.value = "Shizuku: ${e.message ?: "request failed"}"
+            } finally {
+                _gameModeBusy.value = false
+            }
+        }
+    }
+
     fun applyShizukuGameMode(performance: Boolean) {
         if (_gameModeBusy.value) return
         val selected = _gsfgProfile.value

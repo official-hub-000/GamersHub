@@ -23,13 +23,7 @@ object ShizukuGameMode {
     suspend fun applyGameMode(context: Context, packageName: String, performance: Boolean): String {
         require(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { "Android Game Mode requires Android 12 or newer" }
         require(packageName.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))) { "Select an installed game first" }
-        check(Shizuku.pingBinder()) { "Start Shizuku first, then try again" }
-        check(!Shizuku.isPreV11()) { "Shizuku v11 or newer is required" }
-        if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
-            check(!Shizuku.shouldShowRequestPermissionRationale()) { "Allow GamersHub in Shizuku settings first" }
-            val granted = withTimeout(60_000) { requestPermission() }
-            check(granted) { "Shizuku permission was denied" }
-        }
+        ensurePermission()
 
         val args = Shizuku.UserServiceArgs(ComponentName(context, GameModeService::class.java))
             .daemon(false)
@@ -62,6 +56,24 @@ object ShizukuGameMode {
             return withContext(Dispatchers.IO) { service.setGameMode(packageName, performance) }
         } finally {
             connection?.let { runCatching { Shizuku.unbindUserService(args, it, true) } }
+        }
+    }
+
+    suspend fun verifyPrivilege(): String {
+        ensurePermission()
+        return when (val uid = Shizuku.getUid()) {
+            0 -> "Shizuku is running as root. GSFG is not connected to Android games."
+            2000 -> "Shizuku is running as ADB shell, not root. GSFG is not connected to Android games."
+            else -> "Shizuku is running with UID $uid, not root. GSFG is not connected to Android games."
+        }
+    }
+
+    private suspend fun ensurePermission() {
+        check(Shizuku.pingBinder()) { "Start Shizuku first, then try again" }
+        check(!Shizuku.isPreV11()) { "Shizuku v11 or newer is required" }
+        if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+            check(!Shizuku.shouldShowRequestPermissionRationale()) { "Allow GamersHub in Shizuku settings first" }
+            check(withTimeout(60_000) { requestPermission() }) { "Shizuku permission was denied" }
         }
     }
 

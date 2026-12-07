@@ -96,6 +96,7 @@ fun BoosterScreen(
     gameModeStatus: String,
     gameModeBusy: Boolean,
     onApplyShizukuGameMode: (Boolean) -> Unit,
+    onVerifyShizukuPrivilege: () -> Unit,
     onApplyPreset: (FrameGenPreset) -> Unit,
     onUpdateProfile: ((GsfgProfile) -> GsfgProfile) -> Unit,
     onSelectApp: (String, String) -> Unit,
@@ -246,6 +247,9 @@ fun BoosterScreen(
                         OutlinedButton(onClick = { onApplyShizukuGameMode(false) }, enabled = !gameModeBusy && profile.packageName != GsfgProfile.GLOBAL_PACKAGE) {
                             Text("Standard")
                         }
+                    }
+                    OutlinedButton(onClick = onVerifyShizukuPrivilege, enabled = !gameModeBusy) {
+                        Text("Check Shizuku root access")
                     }
                     if (gameModeStatus.isNotEmpty()) Text(gameModeStatus, style = MaterialTheme.typography.bodySmall)
                 }
