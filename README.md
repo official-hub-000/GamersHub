@@ -14,6 +14,10 @@ Standalone native Android application rewritten in **Kotlin** and **Jetpack Comp
 
 ## Architecture & Build
 
+The root Gradle project builds the standalone Android app in `app/`; the other top-level projects are separate upstream codebases, not Gradle modules of this app. To build a debug APK, install JDK 17 and Android SDK Platform 36, configure `ANDROID_HOME` or `local.properties`, then run `./gradlew :app:assembleDebug`. The APK is written to `app/build/outputs/apk/debug/`. Gradle uses the standard automatically generated Android debug keystore. Release builds are unsigned by default and require a separately configured release signing key for distribution.
+
+Alternatively, pushing this branch triggers the **Build Android debug APK** GitHub Actions workflow. If the build succeeds, download the `gamershub-debug-apk` artifact from the workflow run. The workflow can also be run manually once its workflow file exists on the repository's default branch.
+
 - **Language & UI**: Kotlin, Jetpack Compose, Material Design 3, Type-safe Navigation Compose, Edge-to-Edge adaptive `NavigationBar` / `NavigationRail`.
 - **Networking & Archives**: OkHttp, Coil, Apache Commons Compress, `zstd-jni`, and `xz`.
 - **Standalone Scope**: Wine/Winlator process launch hooks tied to external obfuscated host APKs are replaced with standalone local storage (`filesDir/usr/home/components`), binary `gamescope.control` generation, and SAF container file/folder linking.
